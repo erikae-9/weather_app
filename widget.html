@@ -333,7 +333,10 @@ function drawPlot(el, wd, i0, hours) {
   // veckodag vid midnatt och "nu" där grafen börjar
   const every = W / hours * 3 >= 28 ? 3 : 6;
   s += `<text class="p-tick p-now" x="0" y="${Hh - 1}">nu</text>`;
-  for (let t = Math.ceil(a / (3 * H)) * 3 * H; t < b; t += 3 * H) {
+  // Stega timme för timme och välj på lokal tid: att stega 3 h från epoken ger
+  // UTC-jämna timmar, som i Sverige (UTC+1/+2) aldrig är delbara med 3.
+  const t0 = new Date(a); t0.setMinutes(0, 0, 0);
+  for (let t = t0.getTime() < a ? t0.getTime() + H : t0.getTime(); t < b; t += H) {
     const d = new Date(t), h = d.getHours();
     if (h % every) continue;
     const x = X(t);
