@@ -42,18 +42,22 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
     S.night = WX.nightIntervals(S.wd.ms[0] - 24 * H, S.wd.end(S.wd.n - 1) + 24 * H, S.loc.lat, S.loc.lon);
   }
 
-  // I Android-appen: widgetarna visar samma plats och källa som appen
+  // I Android-appen: widgetar och notiser visar samma plats och källa som
+  // appen. Med "Följ min position" bara positionen, inte platser du söker fram.
+  app.follow = false;
   const syncWidgets = () => {
     if (!WX.native || WX.wantsDemo()) return;
-    globalThis.Capacitor.nativePromise?.('WidgetBridge', 'configure',
-      { name: S.loc.name, lat: S.loc.lat, lon: S.loc.lon, mode: S.mode })?.catch(() => {});
+    const args = { mode: S.mode, places: S.favs.map(f => ({ name: f.name, lat: f.lat, lon: f.lon })) };
+    if (!app.follow || S.loc.position) Object.assign(args, { name: S.loc.name, lat: S.loc.lat, lon: S.loc.lon, position: !!S.loc.position });
+    WX.bridge('configure', args).catch(() => {});
   };
+  app.syncWidgets = syncWidgets;
 
   app.load = async (loc) => {
-    S.loc = { name: loc.name, detail: loc.detail || '', lat: +loc.lat, lon: +loc.lon };
+    S.loc = { name: loc.name, detail: loc.detail || '', lat: +loc.lat, lon: +loc.lon, ...(loc.position ? { position: true } : {}) };
     WX.store.set(`${prefix}.loc`, S.loc);
     syncWidgets();
-    S.recent = [S.loc, ...S.recent.filter(r => !sameLoc(r, S.loc))].slice(0, 6);
+    if (!S.loc.position) S.recent = [S.loc, ...S.recent.filter(r => !sameLoc(r, S.loc))].slice(0, 6);
     WX.store.set(`${prefix}.recent`, S.recent);
     onLoading?.(true);
     const token = ++loadSeq;
@@ -169,21 +173,47 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
   app.toggleFav = (loc = S.loc) => {
     S.favs = app.isFav(loc) ? S.favs.filter(f => !sameLoc(f, loc)) : [...S.favs, { name: loc.name, detail: loc.detail, lat: loc.lat, lon: loc.lon }];
     WX.store.set(`${prefix}.favs`, S.favs);
+    syncWidgets();
     return app.isFav(loc);
   };
   app.sameLoc = sameLoc;
 
   // ── POSITION ──
-  app.geolocate = () => new Promise(resolve => {
-    if (!navigator.geolocation) { onError?.('Din webbläsare kan inte dela position. Sök efter platsen i stället.'); return resolve(false); }
+  // quiet: inga felmeddelanden (automatiskt när appen öppnas med "Följ min position")
+  let lastGeo = 0;
+  const near = (a, b) => a && b && WX.distanceKm(a.lat, a.lon, b.lat, b.lon) < 1.5;
+  app.geolocate = ({ quiet = false } = {}) => new Promise(resolve => {
+    if (!navigator.geolocation) { if (!quiet) onError?.('Din webbläsare kan inte dela position. Sök efter platsen i stället.'); return resolve(false); }
     navigator.geolocation.getCurrentPosition(
-      pos => { app.load({ name: 'Min position', detail: `${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}`, lat: pos.coords.latitude, lon: pos.coords.longitude }); resolve(true); },
+      async pos => {
+        lastGeo = Date.now();
+        const lat = pos.coords.latitude, lon = pos.coords.longitude;
+        // Samma ställe som nyss: behåll namn och prognos
+        if (S.loc.position && near(S.loc, { lat, lon })) { syncWidgets(); app.reloadIfStale(); return resolve(true); }
+        const place = await Promise.race([WX.reverseGeocode(lat, lon), new Promise(r => setTimeout(() => r(null), 3500))]);
+        app.load({ name: place?.name || 'Min position', detail: place?.detail || `${lat.toFixed(3)}, ${lon.toFixed(3)}`, lat, lon, position: true });
+        resolve(true);
+      },
       err => {
-        onError?.(err.code === 1 ? 'Positionen är blockerad. Tillåt platsåtkomst i webbläsaren, eller sök efter platsen.' : `Kunde inte hämta positionen (${err.message}).`);
+        if (!quiet) onError?.(err.code === 1 ? (WX.native ? 'Appen får inte använda platsen. Tillåt det under Inställningar, eller sök efter platsen.' : 'Positionen är blockerad. Tillåt platsåtkomst i webbläsaren, eller sök efter platsen.') : `Kunde inte hämta positionen (${err.message}).`);
         resolve(false);
       },
-      { timeout: 10000, maximumAge: 600000 });
+      { timeout: 10000, maximumAge: 300000 });
   });
+
+  // Start: senaste platsen direkt, och med "Följ min position" positionen när den kommer
+  app.start = async () => {
+    app.load(S.loc);
+    if (!WX.native || WX.wantsDemo()) return;
+    try { WX.nativeSettings = await WX.bridge('getSettings'); } catch { WX.nativeSettings = null; }
+    app.follow = !!WX.nativeSettings?.follow;
+    if (app.follow) app.geolocate({ quiet: true });
+  };
+  app.setFollow = on => {
+    app.follow = on;
+    if (on) return app.geolocate();
+    syncWidgets();
+  };
 
   // ── SÖKRUTA MED FÖRSLAG ──
   // input: <input>, pop: behållare för listan. Tom ruta visar favoriter och
@@ -254,13 +284,22 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
     });
   };
 
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') app.reloadIfStale(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (app.follow && Date.now() - lastGeo > 10 * 60e3) app.geolocate({ quiet: true });
+    else app.reloadIfStale();
+  });
   return app;
 };
 
 // Tema: sparat val, annars systemets. Sätter data-theme på <html>.
 // I Android-appen: ljusa eller mörka ikoner i statusfältet efter sidans tema.
 WX.native = !!globalThis.Capacitor?.isNativePlatform?.();
+// Anrop till Android-delen (android/…/widget/WidgetBridge.java)
+WX.bridge = (method, args = {}) => {
+  const p = WX.native && globalThis.Capacitor.nativePromise?.('WidgetBridge', method, args);
+  return p || Promise.reject(new Error('Inte i appen'));
+};
 if (WX.native && typeof document !== 'undefined') document.documentElement.classList.add('native');
 WX.theme = {
   init(key) {

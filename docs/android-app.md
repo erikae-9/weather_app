@@ -26,9 +26,10 @@ Håll fingret på hemskärmen → *Widgetar* → *Eriks Väder*. Fyra storlekar:
 | Imorgon | 2×2 | morgondagens väder, högsta/lägsta, nederbörd, byar, sol |
 | Timmar | 4×1 | kommande timmar |
 
-Widgetarna visar platsen och källan som senast var vald i appen. De uppdateras ungefär
-var 30:e minut (Android kan skjuta på det när telefonen vilar) och direkt när appen byter
-plats. Ett tryck öppnar appen.
+Widgetarna visar platsen och källan som senast var vald i appen (eller din position, se
+nedan). De uppdateras med valt intervall (Android kan skjuta på det när telefonen vilar)
+och direkt när appen byter plats. Ett tryck öppnar appen. Färg (mörk, grå, ljus) och
+genomskinlighet (0–100 %, bara bakgrunden) väljs under *Inställningar* i appen.
 
 Så fungerar det: `widget/WidgetWorker.java` hämtar prognosen från met.no och SMHI,
 och `widget/WidgetRenderer.java` kör webbplatsens egen ritkod (`js/native-widgets.js`,
@@ -40,7 +41,25 @@ hemskärmen. Ritkoden går alltså att ändra och testa som vanlig webbkod
 JavaScript-motorn kommer med *Android System WebView*. Är den för gammal står det i
 widgeten att den behöver uppdateras.
 
-## Hur den byggs
+## Inställningar, position och notiser
+
+Fliken *Inställningar* finns bara i appen.
+
+- **Följ min position**: appen hämtar positionen när den öppnas och widgetarna visar
+  vädret där du är. Platser du söker fram visas bara i appen. *Även när appen är stängd*
+  låter widgetar och notiser flytta med dig; då vill Android att appen får använda platsen
+  "hela tiden". Ortnamnet kommer från OpenStreetMap.
+- **Nederbörd på väg**: var 15:e minut läses met.no:s radarprognos (nowcast) för platsen.
+  Är det uppehåll och regn eller snö börjar inom en timme kommer en notis. Nästa notis
+  först efter att det har varit uppehåll igen.
+- **Morgonprognos**: ett larm vid vald tid (kan komma några minuter sent i viloläge).
+- **Vädervarningar**: nya varningar från SMHI för platsen och favoriterna, och igen om
+  nivån höjs.
+- **Temperatur i statusfältet**: en tyst notis som visar temperaturen som symbol.
+
+Notistexterna skrivs av `js/native-notices.js` (testas i `tests/native-notices.test.js`).
+
+
 
 `.github/workflows/android.yml` körs vid varje ändring på main som rör appen:
 tester → `npm run sync` (kopierar webbfilerna till `www/` och in i `android/`) →

@@ -40,7 +40,7 @@ public abstract class WeatherWidget extends AppWidgetProvider {
 
     @Override
     public void onDisabled(Context c) {
-        if (!WidgetRenderer.anyPlaced(c)) WidgetWorker.cancel(c);
+        WidgetWorker.schedule(c);   // stoppar jobbet om inget annat behöver det
     }
 
     /** 4x2: nu-läge och meteogram för närmaste dygnet. */

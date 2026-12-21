@@ -33,15 +33,16 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Ritar alla widgetar på hemskärmen: kör webbplatsens JavaScript
- * (js/native-widgets.js m.fl., inpackade i appen) i Androids JavaScript-motor,
- * som ger en SVG-bild per widget, och gör bilderna till widgetar.
+ * Ritar alla widgetar på hemskärmen och tar fram notisernas texter: kör
+ * webbplatsens JavaScript (js/native-widgets.js, js/native-notices.js m.fl.,
+ * inpackade i appen) i Androids JavaScript-motor, som ger en SVG-bild per
+ * widget, och gör bilderna till widgetar.
  */
 final class WidgetRenderer {
     private static final String TAG = "VaderWidget";
     private static final String[] SCRIPTS = {
         "public/forecast-sources.js", "public/js/core.js", "public/js/warnings.js",
-        "public/js/meteogram.js", "public/js/native-widgets.js",
+        "public/js/meteogram.js", "public/js/native-widgets.js", "public/js/native-notices.js",
     };
 
     private WidgetRenderer() {}
@@ -61,9 +62,12 @@ final class WidgetRenderer {
         return !placed(c).isEmpty();
     }
 
-    static void renderAll(Context c) {
+    /**
+     * Ritar om widgetarna och uppdaterar notiserna (temperatur, varningar;
+     * morgonprognosen bara när morning är sant).
+     */
+    static void refresh(Context c, boolean morning) {
         Map<String, int[]> placed = placed(c);
-        if (placed.isEmpty()) return;
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         float density = c.getResources().getDisplayMetrics().density;
         try {
@@ -78,11 +82,14 @@ final class WidgetRenderer {
                 }
             }
             JSONObject result = runJs(c, sizes);
+            JSONObject widgets = result.optJSONObject("widgets");
             for (Map.Entry<String, int[]> e : dims.entrySet()) {
                 int[] d = e.getValue();
-                String svg = result.optString(e.getKey(), null);
+                String svg = widgets != null ? widgets.optString(e.getKey(), null) : null;
                 m.updateAppWidget(d[0], views(c, svg, d[1], d[2], null));
             }
+            JSONObject notices = result.optJSONObject("notices");
+            if (notices != null) Notifier.handle(c, notices, morning);
         } catch (Throwable t) {
             Log.w(TAG, "Kunde inte rita widgetarna", t);
             String msg = JavaScriptSandbox.isSupported() ? "Widgeten kunde inte ritas just nu"
@@ -117,6 +124,7 @@ final class WidgetRenderer {
             .put("loc", new JSONObject().put("name", WidgetData.name(c)).put("lat", WidgetData.lat(c)).put("lon", WidgetData.lon(c)))
             .put("mode", WidgetData.mode(c))
             .put("theme", WidgetData.theme(c))
+            .put("places", WidgetData.places(c))
             .put("nowMs", System.currentTimeMillis())
             .put("fetchedAtMs", WidgetData.fetchedAt(c) > 0 ? WidgetData.fetchedAt(c) : JSONObject.NULL)
             .put("sizes", sizes);
@@ -124,7 +132,7 @@ final class WidgetRenderer {
         StringBuilder code = new StringBuilder("var window = globalThis;\n");
         for (String s : SCRIPTS) code.append(asset(c, s)).append("\n;\n");
         code.append("(function(input){\n")
-            .append("  return JSON.stringify(WX.renderNativeWidgets(input));\n")
+            .append("  return JSON.stringify({ widgets: WX.renderNativeWidgets(input), notices: WX.nativeNotices(input) });\n")
             .append("})(").append(input.toString()).append(");");
 
         JavaScriptSandbox sandbox = JavaScriptSandbox.createConnectedInstanceAsync(c.getApplicationContext()).get(30, TimeUnit.SECONDS);

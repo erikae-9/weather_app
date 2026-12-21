@@ -729,6 +729,28 @@ WX.geocode = async (q) => {
   }
 };
 
+// Avstånd i km mellan två punkter (storcirkel)
+WX.distanceKm = (lat1, lon1, lat2, lon2) => {
+  const r = Math.PI / 180, dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
+};
+
+// Ortnamn för en position (OpenStreetMap). null om det inte går.
+WX.reverseGeocode = async (lat, lon) => {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&format=jsonv2&zoom=14&accept-language=sv`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(res.status);
+    const a = (await res.json()).address || {};
+    const name = a.village || a.hamlet || a.suburb || a.town || a.city || a.municipality;
+    const detail = [a.municipality || a.city || a.town, a.county || a.state].filter((v, i, arr) => v && v !== name && arr.indexOf(v) === i).join(', ');
+    return name ? { name, detail } : null;
+  } catch { return null; }
+};
+
 // ── LAGRING (try/catch: kan saknas i privata fönster) ────────────────────────
 WX.store = {
   get(key, def) { try { const v = localStorage.getItem(key); return v === null ? def : JSON.parse(v); } catch { return def; } },
