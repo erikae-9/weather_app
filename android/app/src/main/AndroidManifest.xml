@@ -24,6 +24,55 @@
 
         </activity>
 
+        <!-- Hemskärmswidgetar (ritas av widget/WidgetWorker) -->
+        <receiver
+            android:name=".widget.WeatherWidget$Large"
+            android:label="@string/widget_large_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_large" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WeatherWidget$Precip"
+            android:label="@string/widget_precip_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_precip" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WeatherWidget$Tomorrow"
+            android:label="@string/widget_tomorrow_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tomorrow" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WeatherWidget$Hours"
+            android:label="@string/widget_hours_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hours" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
