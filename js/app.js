@@ -250,10 +250,20 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
 };
 
 // Tema: sparat val, annars systemets. Sätter data-theme på <html>.
+// I Android-appen: ljusa eller mörka ikoner i statusfältet efter sidans tema.
+WX.native = !!globalThis.Capacitor?.isNativePlatform?.();
+if (WX.native && typeof document !== 'undefined') document.documentElement.classList.add('native');
 WX.theme = {
   init(key) {
     const saved = WX.store.get(key, null);
     if (saved) document.documentElement.dataset.theme = saved;
+    WX.theme.syncBars();
+  },
+  syncBars() {
+    if (!WX.native) return;
+    const t = document.documentElement.dataset.theme;
+    globalThis.Capacitor.nativePromise?.('SystemBars', 'setStyle', { style: t === 'dark' ? 'DARK' : t === 'light' ? 'LIGHT' : 'DEFAULT' })
+      .catch(() => {});
   },
   current() {
     const t = document.documentElement.dataset.theme;
@@ -264,6 +274,7 @@ WX.theme = {
     const next = WX.theme.current() === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
     WX.store.set(key, next);
+    WX.theme.syncBars();
     return next;
   },
 };

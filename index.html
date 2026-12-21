@@ -377,6 +377,8 @@ footer { border-top: 1px solid var(--line); background: var(--band); color: var(
 footer p { margin: 0 0 4px; max-width: 75ch; }
 footer a { color: var(--ink-2); }
 .wdetails { margin-top: 12px; }
+/* I Android-appen behövs inte länken till AnyWidget-widgeten */
+.native .wdetails { display: none; }
 .wdetails summary { cursor: pointer; color: var(--ink-2); font-weight: 500; width: fit-content; }
 .wdetails summary:hover { color: var(--ink); }
 .wdetails[open] summary { margin-bottom: 6px; }

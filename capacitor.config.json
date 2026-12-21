@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.erikae9.vader",
+  "appName": "Eriks Väder",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "appendUserAgent": "EriksVader/1.0 (+https://github.com/erikae-9/weather_app)"
+  }
+}
