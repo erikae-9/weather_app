@@ -1,0 +1,93 @@
+# Bygger Android-appen (Capacitor) och lägger APK:n som en release på GitHub.
+# Telefonen hämtar den därifrån (eller Obtainium håller den uppdaterad).
+#
+# Signering: hemligheterna ANDROID_KEYSTORE_BASE64 (nyckelfilen, base64) och
+# ANDROID_KEYSTORE_PASSWORD. Utan dem byggs bara en osignerad kontroll, ingen release.
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'widget.html'
+      - 'forecast-sources.js'
+      - 'manifest.webmanifest'
+      - 'js/**'
+      - 'icons/**'
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'scripts/build-www.js'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'js/**'
+      - 'index.html'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Tester
+        run: npm ci && npm test
+
+      - name: Webbfiler till appen
+        run: npm run sync
+
+      - name: Nyckel för signering
+        id: key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/vader.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/vader.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Ingen signeringsnyckel (ANDROID_KEYSTORE_BASE64) – bygger utan release."
+          fi
+
+      - name: Bygg APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Release
+        if: steps.key.outputs.signed == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "eriks-vader-$VERSION_NAME.apk"
+          gh release create "v$VERSION_NAME" "eriks-vader-$VERSION_NAME.apk" \
+            --title "Eriks Väder $VERSION_NAME" \
+            --notes "Android-appen byggd från ${GITHUB_SHA::7}. Installera APK:n på telefonen."
