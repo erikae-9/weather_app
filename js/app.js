@@ -42,9 +42,17 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
     S.night = WX.nightIntervals(S.wd.ms[0] - 24 * H, S.wd.end(S.wd.n - 1) + 24 * H, S.loc.lat, S.loc.lon);
   }
 
+  // I Android-appen: widgetarna visar samma plats och källa som appen
+  const syncWidgets = () => {
+    if (!WX.native || WX.wantsDemo()) return;
+    globalThis.Capacitor.nativePromise?.('WidgetBridge', 'configure',
+      { name: S.loc.name, lat: S.loc.lat, lon: S.loc.lon, mode: S.mode })?.catch(() => {});
+  };
+
   app.load = async (loc) => {
     S.loc = { name: loc.name, detail: loc.detail || '', lat: +loc.lat, lon: +loc.lon };
     WX.store.set(`${prefix}.loc`, S.loc);
+    syncWidgets();
     S.recent = [S.loc, ...S.recent.filter(r => !sameLoc(r, S.loc))].slice(0, 6);
     WX.store.set(`${prefix}.recent`, S.recent);
     onLoading?.(true);
@@ -81,6 +89,7 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
   app.setMode = (mode) => {
     S.mode = mode;
     WX.store.set(`${prefix}.mode`, mode);
+    syncWidgets();
     if (!S.raw) return;
     // Tidsaxeln kan skilja mellan källorna: behåll perioden som tider
     const keep = S.period ? [S.wd.ms[S.period.start], S.wd.end(S.period.end - 1)] : null;

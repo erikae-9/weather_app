@@ -4,4 +4,14 @@
     <string name="title_activity_main">Eriks Väder</string>
     <string name="package_name">io.github.erikae9.vader</string>
     <string name="custom_url_scheme">io.github.erikae9.vader</string>
+    <string name="widget_loading">Hämtar prognos …</string>
+    <string name="widget_content_description">Väderprognos</string>
+    <string name="widget_large_description">Väder nu och kommande dygnet</string>
+    <string name="widget_precip_description">När regn eller snö börjar och slutar</string>
+    <string name="widget_tomorrow_description">Vädret imorgon</string>
+    <string name="widget_hours_description">Kommande timmar</string>
+    <string name="widget_large_label">Väder</string>
+    <string name="widget_precip_label">Nederbörd</string>
+    <string name="widget_tomorrow_label">Imorgon</string>
+    <string name="widget_hours_label">Timmar</string>
 </resources>

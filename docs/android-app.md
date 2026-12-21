@@ -15,6 +15,31 @@ Samma filer, så en ändring på webbplatsen kommer med i nästa app-bygge.
 Uppdateringar installeras ovanpå den gamla versionen, med inställningar och favoriter kvar.
 [Obtainium](https://github.com/ImranR98/Obtainium) kan bevaka Releases och uppdatera åt dig.
 
+## Widgetar
+
+Håll fingret på hemskärmen → *Widgetar* → *Eriks Väder*. Fyra storlekar:
+
+| Widget | Storlek | Visar |
+|---|---|---|
+| Väder | 4×2 | nu-läget och meteogram för närmaste dygnet |
+| Nederbörd | 2×2 | när regn eller snö börjar eller slutar, och hur mycket |
+| Imorgon | 2×2 | morgondagens väder, högsta/lägsta, nederbörd, byar, sol |
+| Timmar | 4×1 | kommande timmar |
+
+Widgetarna visar platsen och källan som senast var vald i appen. De uppdateras ungefär
+var 30:e minut (Android kan skjuta på det när telefonen vilar) och direkt när appen byter
+plats. Ett tryck öppnar appen.
+
+Så fungerar det: `widget/WidgetWorker.java` hämtar prognosen från met.no och SMHI,
+och `widget/WidgetRenderer.java` kör webbplatsens egen ritkod (`js/native-widgets.js`,
+som använder samma `js/meteogram.js` som widget.html) i Androids inbyggda
+JavaScript-motor. Ut kommer en SVG-bild per widget, som ritas till en bild på
+hemskärmen. Ritkoden går alltså att ändra och testa som vanlig webbkod
+(`tests/native-widgets.test.js`).
+
+JavaScript-motorn kommer med *Android System WebView*. Är den för gammal står det i
+widgeten att den behöver uppdateras.
+
 ## Hur den byggs
 
 `.github/workflows/android.yml` körs vid varje ändring på main som rör appen:
