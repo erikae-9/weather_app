@@ -24,6 +24,7 @@ import io.github.erikae9.vader.R;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -120,7 +121,8 @@ final class WidgetRenderer {
         raw.put("smhi", smhi != null ? new JSONObject(smhi) : JSONObject.NULL);
         JSONObject input = new JSONObject()
             .put("raw", raw)
-            .put("warnings", warn != null ? new JSONObject(warn) : JSONObject.NULL)
+            // SMHI:s varningar är en lista, inte ett objekt
+            .put("warnings", warn != null ? new JSONTokener(warn).nextValue() : JSONObject.NULL)
             .put("loc", new JSONObject().put("name", WidgetData.name(c)).put("lat", WidgetData.lat(c)).put("lon", WidgetData.lon(c)))
             .put("mode", WidgetData.mode(c))
             .put("theme", WidgetData.theme(c))
