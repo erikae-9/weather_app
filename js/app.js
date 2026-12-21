@@ -203,10 +203,12 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
 
   // Start: senaste platsen direkt, och med "Följ min position" positionen när den kommer
   app.start = async () => {
+    // Inställningen läses före första laddningen, annars byter widgetarna plats till den senast sökta
+    if (WX.native && !WX.wantsDemo()) {
+      try { WX.nativeSettings = await WX.bridge('getSettings'); } catch { WX.nativeSettings = null; }
+      app.follow = !!WX.nativeSettings?.follow;
+    }
     app.load(S.loc);
-    if (!WX.native || WX.wantsDemo()) return;
-    try { WX.nativeSettings = await WX.bridge('getSettings'); } catch { WX.nativeSettings = null; }
-    app.follow = !!WX.nativeSettings?.follow;
     if (app.follow) app.geolocate({ quiet: true });
   };
   app.setFollow = on => {

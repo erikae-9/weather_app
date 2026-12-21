@@ -65,20 +65,21 @@ public class PrecipWorker extends Worker {
         long now = System.currentTimeMillis();
         double cur = -1;
         long startAt = -1, endAt = -1;
-        double maxRate = 0, startTemp = Double.NaN;
+        double maxRate = 0, startTemp = Double.NaN, temp = Double.NaN;
         boolean wetSoon = false;
         for (int k = 0; k < ts.length(); k++) {
             JSONObject e = ts.getJSONObject(k);
             long t = Instant.parse(e.getString("time")).toEpochMilli();
-            if (t < now - 5 * 60_000L) continue;
             JSONObject d = e.getJSONObject("data").getJSONObject("instant").getJSONObject("details");
+            temp = d.optDouble("air_temperature", temp);   // finns bara i första steget
+            if (t < now - 5 * 60_000L) continue;
             double rate = d.optDouble("precipitation_rate", 0);
             if (cur < 0) cur = rate;
             if (t > now + 90 * 60_000L) break;
             if (rate >= WET) wetSoon = true;
             if (startAt < 0 && rate >= START && t <= now + 60 * 60_000L) {
                 startAt = t;
-                startTemp = d.optDouble("air_temperature", Double.NaN);
+                startTemp = temp;
             }
             if (startAt >= 0) {
                 if (rate < WET && endAt < 0) endAt = t;
