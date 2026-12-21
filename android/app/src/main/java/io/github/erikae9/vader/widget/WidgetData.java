@@ -15,8 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Plats, källa och tema för widgetarna, och den senast hämtade prognosen.
- * Appen sätter plats och källa via WidgetBridge; utan det visas förvalet.
+ * Plats, källa och inställningar för widgetar och notiser, och den senast
+ * hämtade prognosen. Appen sätter allt via WidgetBridge; utan det gäller förvalen.
  */
 public final class WidgetData {
     private static final String PREFS = "widgets";
@@ -34,27 +34,92 @@ public final class WidgetData {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    public static void setPlace(Context c, String name, double lat, double lon, String mode) {
+    public static void setPlace(Context c, String name, double lat, double lon, String mode, boolean position) {
         SharedPreferences p = prefs(c);
         boolean moved = Math.abs(p.getFloat("lat", (float) DEFAULT_LAT) - lat) > 1e-4
             || Math.abs(p.getFloat("lon", (float) DEFAULT_LON) - lon) > 1e-4;
         SharedPreferences.Editor e = p.edit()
             .putString("name", name).putFloat("lat", (float) lat).putFloat("lon", (float) lon)
-            .putString("mode", mode);
+            .putString("mode", mode).putBoolean("isPosition", position);
         // Ny plats: gammal prognos gäller inte längre
         if (moved) e.remove("met").remove("smhi").remove("fetchedAt");
         e.apply();
     }
 
-    public static void setTheme(Context c, String theme) {
-        prefs(c).edit().putString("theme", theme).apply();
+    static void setMode(Context c, String mode) {
+        prefs(c).edit().putString("mode", mode).apply();
+    }
+
+    // ── Inställningar (skärmen Inställningar i appen) ──
+    private static final String[] FLAGS = {"follow", "followBackground", "notifyPrecip", "notifyMorning", "notifyWarnings", "statusTemp"};
+
+    static boolean flag(Context c, String key) { return prefs(c).getBoolean(key, false); }
+    static int interval(Context c) { return prefs(c).getInt("interval", 30); }
+    static String morningTime(Context c) { return prefs(c).getString("morningTime", "07:00"); }
+    static boolean isPosition(Context c) { return prefs(c).getBoolean("isPosition", false); }
+
+    static JSONObject settings(Context c) {
+        JSONObject o = new JSONObject();
+        try {
+            for (String k : FLAGS) o.put(k, flag(c, k));
+            JSONObject t = theme(c);
+            o.put("widgetColor", t.getString("color")).put("widgetTransparency", t.getInt("transparency"))
+                .put("interval", interval(c)).put("morningTime", morningTime(c));
+        } catch (Exception ignored) {}
+        return o;
+    }
+
+    /** Sparar de kända nycklarna i s (andra ignoreras). */
+    static void applySettings(Context c, JSONObject s) {
+        SharedPreferences.Editor e = prefs(c).edit();
+        for (String k : FLAGS) if (s.has(k)) e.putBoolean(k, s.optBoolean(k));
+        if (s.has("widgetColor")) {
+            String col = s.optString("widgetColor");
+            if (col.equals("dark") || col.equals("grey") || col.equals("light")) e.putString("color", col);
+        }
+        if (s.has("widgetTransparency")) e.putInt("transparency", Math.max(0, Math.min(100, s.optInt("widgetTransparency", 50))));
+        if (s.has("interval")) {
+            int m = s.optInt("interval", 30);
+            e.putInt("interval", m <= 30 ? 30 : m <= 60 ? 60 : 120);
+        }
+        if (s.has("morningTime") && s.optString("morningTime").matches("([01]\\d|2[0-3]):[0-5]\\d")) e.putString("morningTime", s.optString("morningTime"));
+        e.apply();
+    }
+
+    /** {color, transparency} till js/native-widgets.js */
+    static JSONObject theme(Context c) {
+        SharedPreferences p = prefs(c);
+        String color = p.getString("color", null);
+        int tr = p.getInt("transparency", 50);
+        if (color == null) {   // sparat före genomskinlighetsreglaget
+            String old = p.getString("theme", "clear");
+            color = old.equals("neutral") ? "grey" : old.equals("light") ? "light" : "dark";
+            if (!old.equals("clear")) tr = 0;
+        }
+        try {
+            return new JSONObject().put("color", color).put("transparency", tr);
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    /** Favoriterna i appen (för varningsnotiser) */
+    static void setPlaces(Context c, JSONArray places) {
+        prefs(c).edit().putString("places", places.toString()).apply();
+    }
+
+    static JSONArray places(Context c) {
+        try {
+            return new JSONArray(prefs(c).getString("places", "[]"));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
     }
 
     static String name(Context c) { return prefs(c).getString("name", DEFAULT_NAME); }
     static double lat(Context c) { return prefs(c).getFloat("lat", (float) DEFAULT_LAT); }
     static double lon(Context c) { return prefs(c).getFloat("lon", (float) DEFAULT_LON); }
     static String mode(Context c) { return prefs(c).getString("mode", "met"); }
-    static String theme(Context c) { return prefs(c).getString("theme", "clear"); }
     static long fetchedAt(Context c) { return prefs(c).getLong("fetchedAt", 0); }
 
     /** Hämtar prognos (met.no och SMHI) och SMHI:s varningar. Sant om minst en prognos kom. */
@@ -83,10 +148,10 @@ public final class WidgetData {
 
     static String cached(Context c, String key) { return prefs(c).getString(key, null); }
 
-    private static String get(String url) throws IOException {
+    static String get(String url) throws IOException {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
-        con.setConnectTimeout(15000);
-        con.setReadTimeout(20000);
+        con.setConnectTimeout(12000);
+        con.setReadTimeout(15000);
         con.setRequestProperty("User-Agent", USER_AGENT);
         con.setRequestProperty("Accept", "application/json");
         try {

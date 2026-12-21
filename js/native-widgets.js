@@ -10,26 +10,40 @@
 'use strict';
 const WX = global.WX;
 
-// ── Teman ────────────────────────────────────────────────────────────────────
-// clear: genomskinlig mörk bakgrund som låter bakgrundsbilden synas
-const THEMES = {
-  clear: { bg: '#0e1620', bgOp: 0.42, ink: '#ffffff', ink2: '#e6ecf2', ink3: '#c9d2dc', line: '#ffffff', lineOp: 0.28,
+// ── Färger ───────────────────────────────────────────────────────────────────
+// Tre bakgrundsfärger; genomskinligheten (0–100 %) gäller bara bakgrunden,
+// text, symboler och grafer är alltid heltäckande.
+const PALETTES = {
+  dark: { bg: '#0e1620', ink: '#ffffff', ink2: '#e6ecf2', ink3: '#c9d2dc', line: '#ffffff', lineOp: 0.28,
     warm: '#ffb4a6', cold: '#a8d0ff', precip: '#bcdcff', band: '#a8d0ff', bandOp: 0.22, night: '#000000', nightOp: 0.16,
     sun: '#ffc83d', moon: '#ffe9a8', cloud: '#eef2f6', cloudDark: '#b9c4d1', rain: '#a8d0ff', snow: '#dcecff', bolt: '#ffc83d', fog: '#c6cfd9',
     YELLOW: '#ffd24a', ORANGE: '#ffa64d', RED: '#ff7b80' },
-  neutral: { bg: '#76828f', bgOp: 1, ink: '#ffffff', ink2: '#eef1f5', ink3: '#e0e5eb', line: '#96a1ad', lineOp: 1,
+  grey: { bg: '#76828f', ink: '#ffffff', ink2: '#eef1f5', ink3: '#e0e5eb', line: '#96a1ad', lineOp: 1,
     warm: '#ffd3c8', cold: '#dcedff', precip: '#d9ebff', band: '#ffffff', bandOp: 0.2, night: '#141c28', nightOp: 0.13,
     sun: '#ffcf3f', moon: '#e6ecf3', cloud: '#e9eef4', cloudDark: '#b9c4d1', rain: '#a6d0ff', snow: '#e3f0ff', bolt: '#ffcf3f', fog: '#c6cfd9',
     YELLOW: '#ffd24a', ORANGE: '#ffa64d', RED: '#ff7b80' },
-  dark: { bg: '#0e141b', bgOp: 1, ink: '#e7edf4', ink2: '#b0bfcf', ink3: '#8696a9', line: '#233040', lineOp: 1,
-    warm: '#ff7d69', cold: '#6cb0ff', precip: '#58acff', band: '#6cb0ff', bandOp: 0.18, night: '#000000', nightOp: 0.25,
-    sun: '#ffc22e', moon: '#c8d3e1', cloud: '#cfd8e3', cloudDark: '#8a9bb0', rain: '#58acff', snow: '#cfe3ff', bolt: '#ffc22e', fog: '#8e9cad',
-    YELLOW: '#f2c83a', ORANGE: '#ff9634', RED: '#ff5a64' },
-  light: { bg: '#ffffff', bgOp: 1, ink: '#142235', ink2: '#46566b', ink3: '#68788b', line: '#dde3ea', lineOp: 1,
+  light: { bg: '#ffffff', ink: '#142235', ink2: '#46566b', ink3: '#68788b', line: '#dde3ea', lineOp: 1,
     warm: '#d0412e', cold: '#2a6fc4', precip: '#2c84d4', band: '#2a6fc4', bandOp: 0.16, night: '#1c304e', nightOp: 0.06,
     sun: '#f0a500', moon: '#95a7bf', cloud: '#c4cedb', cloudDark: '#8293a8', rain: '#2c84d4', snow: '#5d98d6', bolt: '#f0b000', fog: '#98a5b4',
     YELLOW: '#e9b800', ORANGE: '#ec7a00', RED: '#d2232f' },
 };
+
+// Gamla sparade teman (före genomskinlighetsreglaget)
+const LEGACY = { clear: { color: 'dark', transparency: 60 }, neutral: { color: 'grey', transparency: 0 },
+  dark: { color: 'dark', transparency: 0 }, light: { color: 'light', transparency: 0 } };
+// theme: { color: 'dark'|'grey'|'light', transparency: 0–100 } (eller ett gammalt namn)
+function resolveTheme(theme) {
+  const t = typeof theme === 'string' ? LEGACY[theme] || {} : theme || {};
+  const color = PALETTES[t.color] ? t.color : 'dark';
+  const tr = Math.max(0, Math.min(100, Math.round(+t.transparency >= 0 ? +t.transparency : 50)));
+  const bgOp = Math.round((1 - tr / 100) * 100) / 100;
+  return { ...PALETTES[color], color, transparency: tr, bgOp,
+    // nedre fältet (meteogrammet) en nyans ljusare/mörkare, som i SMHI:s widget
+    shade: bgOp > 0 ? (color === 'light' ? 0.045 : 0.07) : 0,
+    // nästan genomskinlig: en svag skugga under texten så att den syns mot ljusa bakgrundsbilder
+    halo: tr >= 60 ? (color === 'light' ? '#ffffff' : '#000000') : null };
+}
+WX.resolveWidgetTheme = resolveTheme;
 
 const FONT = 'sans-serif';
 function styleBlock(c) {
@@ -67,7 +81,11 @@ function fit(s, size, maxW, bold) {
 const text = (x, y, s, size, fill, { weight = 400, anchor = 'start', op } = {}) =>
   `<text x="${n1(x)}" y="${n1(y)}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" fill="${fill}"${op != null ? ` fill-opacity="${op}"` : ''}${anchor !== 'start' ? ` text-anchor="${anchor}"` : ''}>${esc(s)}</text>`;
 const icon = (sym, x, y, size) => `<g transform="translate(${n1(x)} ${n1(y)})">${WX.icon(sym, size).replace('<svg ', '<svg x="0" y="0" ')}</g>`;
+// Skugga: en mörk kopia av varje text, förskjuten en knapp pixel (AndroidSVG har inga filter)
+const withHalo = (svg, c) => !c.halo ? svg : svg.replace(/<text\b([^>]*)>([^<]*)<\/text>/g,
+  (m, a, t) => `<g transform="translate(0.6 0.9)"><text${a} style="fill:${c.halo};fill-opacity:.5">${t}</text></g>${m}`);
 function frame(W, H, c, inner) {
+  inner = withHalo(inner, c);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${styleBlock(c)}`
     + `<rect x="0" y="0" width="${W}" height="${H}" rx="${Math.min(24, H / 4)}" fill="${c.bg}" fill-opacity="${c.bgOp}"/>${inner}</svg>`;
 }
@@ -131,6 +149,10 @@ function large(ctx, W, H) {
   // Meteogram
   const gTop = yTop + big + 6, gH = H - gTop - 6;
   if (gH >= 40) {
+    if (c.shade) {
+      const y = n1(gTop - 4), r = Math.min(24, H / 4);
+      s += `<path d="M0 ${y}H${W}V${n1(H - r)}A${n1(r)} ${n1(r)} 0 0 1 ${n1(W - r)} ${H}H${n1(r)}A${n1(r)} ${n1(r)} 0 0 1 0 ${n1(H - r)}Z" fill="${c.ink}" fill-opacity="${c.shade}"/>`;
+    }
     const g = WX.meteogramSvg(wd, i, W >= 480 ? 36 : 24, { W: W - 2 * pad, Hh: gH, loc, warnings, col: { bg: c.bg, warm: c.warm, cold: c.cold, YELLOW: c.YELLOW, ORANGE: c.ORANGE, RED: c.RED } });
     s += `<svg x="${pad}" y="${n1(gTop)}" width="${W - 2 * pad}" height="${n1(gH)}" viewBox="0 0 ${W - 2 * pad} ${n1(gH)}">${g}</svg>`;
   }
@@ -255,12 +277,12 @@ function hours(ctx, W, H) {
 const KINDS = { large, precip, tomorrow, hours };
 
 // input: { raw: {met, smhi}, warnings: SMHI:s varnings-JSON eller null,
-//   loc: {name, lat, lon}, mode, theme, nowMs, fetchedAtMs,
+//   loc: {name, lat, lon}, mode, theme: {color, transparency}, nowMs, fetchedAtMs,
 //   sizes: { large: [b, h], precip: [b, h], … } i dp }
 // Ger { large: '<svg…>', … } för de storlekar som efterfrågas.
 WX.renderNativeWidgets = input => {
   const nowMs = input.nowMs ?? Date.now();
-  const c = THEMES[input.theme] || THEMES.clear;
+  const c = resolveTheme(input.theme);
   const loc = input.loc;
   const out = {};
   let ctx = null;
@@ -285,6 +307,6 @@ WX.renderNativeWidgets = input => {
   }
   return out;
 };
-WX.WIDGET_THEMES = Object.keys(THEMES);
+WX.WIDGET_COLORS = Object.keys(PALETTES);
 
 })(typeof window !== 'undefined' ? window : globalThis);

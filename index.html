@@ -424,6 +424,48 @@ footer a { color: var(--ink-2); }
   .tabbar svg { width: 22px; height: 22px; }
   body { padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
 }
+/* ── Inställningar (bara i Android-appen) ── */
+.native-only { display: none !important; }
+.native .native-only { display: revert !important; }
+.native .tabbar a.native-only { display: flex !important; }
+.in-settings .band, .in-settings #warns { display: none !important; }
+.nodata .view.settings:not([hidden]) { display: flex !important; }
+.settings { max-width: 640px; gap: 18px; padding-top: 18px; }
+.settings h2 { margin: 0; font: 700 1.35rem var(--font-display); }
+.set-card { background: var(--band); border-radius: 14px; padding: 4px 16px; }
+.set-card > h3 { margin: 14px 0 4px; font: 700 .78rem var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.set-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.set-card > h3 + .set-row, .set-card > h3 + * .set-row:first-child { border-top: 0; }
+.set-row.sub { padding-left: 18px; }
+.set-txt { flex: 1; min-width: 0; }
+.set-txt b { display: block; font-weight: 600; font-size: .95rem; }
+.set-txt span { display: block; color: var(--ink-3); font-size: .82rem; margin-top: 2px; line-height: 1.35; }
+.set-txt .set-warn { color: var(--warn); }
+.set-txt .set-warn button { margin-left: 4px; }
+.switch { position: relative; width: 46px; height: 28px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch i { position: absolute; inset: 0; border-radius: 14px; background: var(--line-strong); transition: background .15s; }
+.switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+.switch input:checked + i { background: var(--accent); }
+.switch input:checked + i::after { transform: translateX(18px); }
+.switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:disabled + i { opacity: .45; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; flex: none; }
+.seg button { border: 0; background: transparent; color: var(--ink-2); padding: 7px 12px; font: 600 .84rem var(--font-ui); }
+.seg button + button { border-left: 1px solid var(--line-strong); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.set-range { display: flex; align-items: center; gap: 10px; padding: 4px 0 14px; }
+.set-range input { flex: 1; accent-color: var(--accent); }
+.set-range output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.set-time { font: 600 .95rem var(--font-ui); padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--page); color: var(--ink); }
+.wprev { margin: 12px -4px 4px; border-radius: 12px; padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; transition: background .2s; }
+.wprev img { width: 100%; height: auto; display: block; }
+.wprev .wl { grid-column: 1 / -1; }
+.wprev-bg { display: flex; gap: 6px; justify-content: flex-end; padding-bottom: 6px; }
+.wprev-bg button { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); padding: 0; }
+.wprev-bg button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.follow-chip { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; }
+.set-note { color: var(--ink-3); font-size: .8rem; margin: 0 0 6px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -439,6 +481,7 @@ footer a { color: var(--ink-2); }
       <a href="#oversikt" data-view="oversikt">Översikt</a>
       <a href="#diagram" data-view="diagram">Diagram</a>
       <a href="#timmar" data-view="timmar">Timme för timme</a>
+      <a href="#installningar" data-view="installningar" class="native-only">Inställningar</a>
     </nav>
     <div class="search">
       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -530,12 +573,57 @@ footer a { color: var(--ink-2); }
     <div class="hm-wrap bleed"><table class="hm" id="hm"></table></div>
     <div class="hm-legend"><span>Temperatur <span class="hm-scale" id="hmScale"></span> −20° till +30°</span><span>Nederbörd, risk, vind och byar blir starkare ju högre värdet är.</span></div>
   </section>
+
+  <!-- INSTÄLLNINGAR (Android-appen) -->
+  <section class="view settings" id="view-installningar" hidden>
+    <h2>Inställningar</h2>
+
+    <div class="set-card">
+      <h3>Plats</h3>
+      <div class="set-row"><div class="set-txt"><b>Följ min position</b><span>Appen och widgetarna visar vädret där du är. Platser du söker fram visas bara i appen.</span><span class="set-warn" data-warn="location" hidden></span></div>
+        <label class="switch"><input type="checkbox" id="setFollow" aria-label="Följ min position"><i></i></label></div>
+      <div class="set-row sub" id="rowFollowBg"><div class="set-txt"><b>Även när appen är stängd</b><span>Widgetar och notiser flyttar med dig. Android frågar om appen får använda platsen hela tiden.</span><span class="set-warn" data-warn="backgroundLocation" hidden></span></div>
+        <label class="switch"><input type="checkbox" id="setFollowBg" aria-label="Följ positionen även när appen är stängd"><i></i></label></div>
+    </div>
+
+    <div class="set-card">
+      <h3>Widgetar</h3>
+      <div class="wprev" id="wprev" aria-label="Förhandsvisning av widgetarna"></div>
+      <div class="wprev-bg" role="group" aria-label="Bakgrund i förhandsvisningen" id="wprevBg"></div>
+      <div class="set-row"><div class="set-txt"><b>Färg</b></div>
+        <div class="seg" role="group" aria-label="Widgetarnas färg" id="setColor"><button type="button" data-v="dark">Mörk</button><button type="button" data-v="grey">Grå</button><button type="button" data-v="light">Ljus</button></div></div>
+      <div class="set-row" style="padding-bottom:4px"><div class="set-txt"><b>Genomskinlighet</b><span>Bara bakgrunden; text och grafer syns alltid fullt ut.</span></div></div>
+      <div class="set-range"><input type="range" min="0" max="100" step="5" id="setTransp" aria-label="Genomskinlighet"><output id="setTranspOut" for="setTransp"></output></div>
+      <div class="set-row"><div class="set-txt"><b>Uppdatera</b><span>Oftare ger färskare widgetar men drar lite mer batteri.</span></div>
+        <div class="seg" role="group" aria-label="Hur ofta widgetarna uppdateras" id="setInterval"><button type="button" data-v="30">30 min</button><button type="button" data-v="60">1 h</button><button type="button" data-v="120">2 h</button></div></div>
+      <div class="set-row"><div class="set-txt"><b>Källa</b><span>Widgetar och notiser använder samma källa som appen.</span></div>
+        <select id="setSrc" class="set-time" aria-label="Prognoskälla"></select></div>
+      <p class="set-note" id="setEngine" hidden></p>
+    </div>
+
+    <div class="set-card">
+      <h3>Notiser</h3>
+      <div class="set-row"><div class="set-txt"><b>Nederbörd på väg</b><span>När regn eller snö börjar inom en timme, enligt met.no:s radarprognos.</span></div>
+        <label class="switch"><input type="checkbox" data-set="notifyPrecip" aria-label="Nederbörd på väg"><i></i></label></div>
+      <div class="set-row"><div class="set-txt"><b>Morgonprognos</b><span>Dagens väder i en notis varje morgon.</span></div>
+        <input type="time" class="set-time" id="setMorningTime" aria-label="Tid för morgonprognosen">
+        <label class="switch"><input type="checkbox" data-set="notifyMorning" aria-label="Morgonprognos"><i></i></label></div>
+      <div class="set-row"><div class="set-txt"><b>Vädervarningar</b><span>Nya varningar från SMHI för platsen och dina favoriter.</span></div>
+        <label class="switch"><input type="checkbox" data-set="notifyWarnings" aria-label="Vädervarningar"><i></i></label></div>
+      <div class="set-row"><div class="set-txt"><b>Temperatur i statusfältet</b><span>Aktuell temperatur alltid synlig högst upp på skärmen.</span></div>
+        <label class="switch"><input type="checkbox" data-set="statusTemp" aria-label="Temperatur i statusfältet"><i></i></label></div>
+      <p class="set-note set-warn" data-warn="notifications" hidden></p>
+    </div>
+
+    <p class="set-note">Prognoser från met.no och SMHI. Inga personuppgifter lämnar telefonen; positionen skickas bara som koordinater till met.no, SMHI och OpenStreetMap för att hämta prognos och ortnamn.</p>
+  </section>
 </main>
 
 <nav class="tabbar" aria-label="Sidor">
   <a href="#oversikt" data-view="oversikt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 19h9a3.5 3.5 0 0 0 0-7 4.6 4.6 0 0 0-8.6 1.4A2.8 2.8 0 0 0 8 19z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Översikt</a>
   <a href="#diagram" data-view="diagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 7-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Diagram</a>
   <a href="#timmar" data-view="timmar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 9h18M9 4v16" stroke="currentColor" stroke-width="1.6"/></svg>Timmar</a>
+  <a href="#installningar" data-view="installningar" class="native-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2l-.3 2h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.7 7.7 0 0 1 0-2.4L3 9.9l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.7 7.7 0 0 1 0 2.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Inställningar</a>
 </nav>
 
 <footer>
@@ -556,6 +644,9 @@ footer a { color: var(--ink-2); }
 <script src="js/demo.js"></script>
 <script src="js/warnings.js"></script>
 <script src="js/app.js"></script>
+<script src="js/meteogram.js"></script>
+<script src="js/native-widgets.js"></script>
+<script src="js/settings.js"></script>
 <script>
 (() => {
 'use strict';
@@ -565,7 +656,7 @@ const THEME_KEY = 'wx.theme';
 WX.demoFallback = false;   // visa fel i stället för exempeldata om API:erna inte svarar
 WX.theme.init(THEME_KEY);
 
-const VIEWS = ['oversikt', 'diagram', 'timmar'];
+const VIEWS = ['oversikt', 'diagram', 'timmar', ...(WX.native ? ['installningar'] : [])];
 const dirty = {};
 const app = WX.createApp({
   prefix: 'wx',
@@ -587,6 +678,7 @@ const markDirty = () => VIEWS.forEach(v => dirty[v] = true);
 
 const router = WX.router(VIEWS, v => {
   VIEWS.forEach(x => $('view-' + x).hidden = x !== v);
+  document.body.classList.toggle('in-settings', v === 'installningar');
   document.querySelectorAll('.menu a, .tabbar a').forEach(a => a.dataset.view === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   renderView();
   if (v === 'diagram' && pendingFocus) { const id = pendingFocus; pendingFocus = null; requestAnimationFrame(() => focusSection(id)); }
@@ -594,8 +686,9 @@ const router = WX.router(VIEWS, v => {
 });
 let pendingFocus = null;
 function renderView() {
-  if (!S.wd) return;
   const v = router.current();
+  if (v === 'installningar') return settings?.render();
+  if (!S.wd) return;
   if (!dirty[v]) { if (v === 'diagram') mg.render(); return; }
   dirty[v] = false;
   renderHead();
@@ -655,7 +748,8 @@ function renderBand() {
   $('favBtn').setAttribute('aria-pressed', String(app.isFav()));
   $('favBtn').setAttribute('aria-label', app.isFav() ? 'Ta bort från favoriter' : 'Spara som favorit');
   const eff = app.effectiveMode();
-  $('meta').innerHTML = `<span>Uppdaterad ${WX.hhmm(S.fetchedAt)}</span>`
+  $('meta').innerHTML = (app.follow && S.loc.position ? '<span class="follow-chip"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.5 1.5L1.5 7l5.5 2 2 5.5z" fill="currentColor"/></svg>Följer dig</span>' : '')
+    + `<span>Uppdaterad ${WX.hhmm(S.fetchedAt)}</span>`
     + `<label>Källa <select id="src" title="Prognoskälla">${WX.MODES.map(m => `<option value="${m.id}" ${m.id === eff ? 'selected' : ''} ${app.modeAvailable(m.id) ? '' : 'disabled'}>${m.label}</option>`).join('')}</select></label>`
     + (S.live ? '' : '<span class="demo" title="met.no och SMHI gick inte att nå härifrån. Visar påhittad exempeldata.">Exempeldata</span>');
   $('src').onchange = e => app.setMode(e.target.value);
@@ -1194,8 +1288,9 @@ $('minis').addEventListener('scroll', () => requestAnimationFrame(updateMiniNav)
 
 let rt = null;
 window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.wd && router.current() === 'oversikt') renderOverview(); }, 150); });
+const settings = WX.native ? WX.settingsView(app, { onFollow: () => renderBand() }) : null;
 router.apply();
-app.load(S.loc);
+app.start();
 })();
 </script>
 </body>

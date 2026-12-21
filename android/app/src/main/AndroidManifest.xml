@@ -73,6 +73,16 @@
                 android:resource="@xml/widget_hours" />
         </receiver>
 
+        <!-- Morgonprognosens larm; startar om larm och jobb efter omstart och uppdatering -->
+        <receiver
+            android:name=".widget.Morning"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -90,4 +100,10 @@
     <!-- "Min position": telefonen frågar först, och du kan välja ungefärlig plats -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- "Följ min position" även när appen är stängd (frågas bara om du slår på det) -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Notiser (Android 13+ frågar först) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Starta om morgonprognosens larm efter omstart -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

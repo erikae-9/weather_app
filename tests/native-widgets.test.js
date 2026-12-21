@@ -39,7 +39,7 @@ function trimmed(raw) {
 }
 
 const { raw, warnings } = demo();
-const base = { raw: trimmed(raw), warnings, loc: LOC, mode: 'met', theme: 'clear', nowMs: NOW, fetchedAtMs: NOW, sizes: SIZES };
+const base = { raw: trimmed(raw), warnings, loc: LOC, mode: 'met', theme: { color: 'dark', transparency: 50 }, nowMs: NOW, fetchedAtMs: NOW, sizes: SIZES };
 
 function assertSvg(s, [W, H]) {
   assert.match(s, new RegExp(`^<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`));
@@ -56,7 +56,8 @@ test('alla fyra widgetarna ritas i en tom JavaScript-motor', () => {
 });
 
 test('alla teman och alla lägen', () => {
-  for (const theme of ['clear', 'neutral', 'dark', 'light']) {
+  const themes = ['dark', 'grey', 'light'].flatMap(color => [0, 50, 100].map(transparency => ({ color, transparency })));
+  for (const theme of [...themes, 'clear', 'neutral', 'dark', 'light', null, { color: 'lila', transparency: 'x' }]) {
     for (const mode of ['met', 'smhi', 'blend']) {
       const out = render({ ...base, theme, mode });
       for (const [k, s] of Object.entries(out)) assertSvg(s, SIZES[k]);
@@ -68,6 +69,17 @@ test('okänt läge eller trasig data: ingen krasch', () => {
   for (const s of Object.values(render({ ...base, mode: 'median' }))) assert.doesNotMatch(s, /Ingen prognos/);
   const out = render({ ...base, raw: { met: { nonsens: 1 }, smhi: null } });
   for (const [k, s] of Object.entries(out)) { assertSvg(s, SIZES[k]); assert.ok(s.includes('Ingen prognos just nu')); }
+});
+
+test('genomskinligheten gäller bara bakgrunden', () => {
+  const bg = s => s.match(/<rect x="0" y="0" width="350" height="180" rx="[\d.]+" fill="([^"]+)" fill-opacity="([\d.]+)"/);
+  const at = transparency => render({ ...base, theme: { color: 'dark', transparency }, sizes: { 'large:1': [350, 180] } })['large:1'];
+  assert.deepEqual(bg(at(0)).slice(1), ['#0e1620', '1']);
+  assert.deepEqual(bg(at(50)).slice(1), ['#0e1620', '0.5']);
+  assert.deepEqual(bg(at(100)).slice(1), ['#0e1620', '0']);
+  // nästan genomskinlig: texten får en skugga; heltäckande: ingen
+  assert.match(at(80), /style="fill:#000000;fill-opacity:.5"/);
+  assert.doesNotMatch(at(20), /style="fill:#000000/);
 });
 
 test('en källa saknas: den andra används', () => {
