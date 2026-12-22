@@ -77,7 +77,15 @@ WX.meteogramSvg = (wd, i0, hours, { W, Hh, loc, warnings = [], col = WEB_COL }) 
     if (p != null && p >= 5) s += `<rect class="p-risk" x="${x.toFixed(1)}" y="${pTop + pH + 1.5}" width="${bw.toFixed(1)}" height="2.5" opacity="${Math.min(1, .12 + p / 100 * .88).toFixed(2)}"/>`;
   });
   const sum = idx.reduce((acc, i) => acc + (D.precip_step[i] ?? 0), 0);
-  if (sum >= 0.1) s += `<text class="p-mm" x="${W - 2}" y="${pTop + 8}" text-anchor="end">${WX.fmt(sum, sum < 10 ? 1 : 0)} mm/${hours} h</text>`;
+  if (sum >= 0.1) {
+    const label = `${WX.fmt(sum, sum < 10 ? 1 : 0)} mm/${hours} h`, lw = label.length * 5.6;
+    // Längst till höger, eller så nära som det går utan att en stapel når upp i texten
+    const tallest = right => Math.max(0, ...idx.map((i, k) => xs[k] + bw < right - lw || xs[k] > right ? 0
+      : Math.max(rates[k], Math.min(pScale, D.precip_p90[i] ?? 0)) / pScale * pH));
+    let right = W - 2, best = tallest(right);
+    for (let r = right - 4; r >= lw && best > pH - 10; r -= 4) { const t = tallest(r); if (t < best - 0.5) { best = t; right = r; } }
+    s += `<text class="p-mm" x="${right}" y="${pTop + 8}" text-anchor="end">${label}</text>`;
+  }
 
   // Vädersymboler och vind som "brytpunkter": en ny symbol bara där vädret
   // ändras (dag och natt räknas som samma väder) och en ny pil bara där

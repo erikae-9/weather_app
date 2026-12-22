@@ -22,17 +22,24 @@ const WARN = {
 WX.settingsView = (app, { onFollow } = {}) => {
   const S = app.S;
   let st = null;   // från WidgetBridge.getSettings
-  let preview = { color: 'dark', transparency: 50 };
+  // Färg och genomskinlighet per widget; kind är den som ändras ("all" = alla fyra)
+  const KINDS = { large: 'Stor', precip: 'Nederbörd', tomorrow: 'Imorgon', hours: 'Timmar' };
+  let kind = 'all';
+  let themes = Object.fromEntries(Object.keys(KINDS).map(k => [k, { color: 'dark', transparency: 50 }]));
+  const chosen = () => kind === 'all' ? Object.keys(KINDS) : [kind];
+  const same = key => new Set(chosen().map(k => themes[k][key])).size === 1;
+  const setTheme = part => chosen().forEach(k => { themes[k] = { ...themes[k], ...part }; });
+  const saveThemes = () => save({ widgetThemes: Object.fromEntries(chosen().map(k => [k, themes[k]])) });
   let bg = WX.store.get('wx.wprevBg', 'photo');
 
   async function load() {
     try { st = await WX.bridge('getSettings'); } catch { st = null; }
-    if (st) preview = { color: st.widgetColor, transparency: st.widgetTransparency };
+    if (st?.widgetThemes) themes = { ...themes, ...st.widgetThemes };
     paint();
   }
   async function save(partial) {
     if (!st) return;
-    Object.assign(st, partial);
+    Object.assign(st, partial, partial.widgetThemes ? { widgetThemes: { ...themes } } : {});
     paint();
     try { st = await WX.bridge('setSettings', partial); } catch { /* behåll det visade */ }
     paint();
@@ -55,10 +62,10 @@ WX.settingsView = (app, { onFollow } = {}) => {
     const sizes = { large: [360, 180], precip: [172, 172], tomorrow: [172, 172], hours: [360, 80] };
     let r;
     try {
-      r = WX.renderNativeWidgets({ raw: S.raw, warnings: null, loc: S.loc, mode: S.mode, theme: preview,
+      r = WX.renderNativeWidgets({ raw: S.raw, warnings: null, loc: S.loc, mode: S.mode, themes,
         nowMs: Date.now(), fetchedAtMs: S.fetchedAt?.getTime() ?? Date.now(), sizes });
     } catch { box.innerHTML = ''; return; }
-    const img = (k, cls = '') => `<img class="${cls}" alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(r[k])}">`;
+    const img = (k, cls = '') => `<button type="button" class="${cls}" data-kind="${k}" aria-pressed="${k === kind}" aria-label="Ändra widgeten ${KINDS[k]}"><img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(r[k])}"></button>`;
     box.innerHTML = img('large', 'wl') + img('precip') + img('tomorrow') + img('hours', 'wl');
   }
 
@@ -75,9 +82,12 @@ WX.settingsView = (app, { onFollow } = {}) => {
     $('setFollowBg').checked = st.follow && st.followBackground;
     $('setFollowBg').disabled = !st.follow;
     $('rowFollowBg').style.opacity = st.follow ? '' : '.55';
-    document.querySelectorAll('#setColor button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === preview.color)));
-    $('setTransp').value = preview.transparency;
-    $('setTranspOut').textContent = `${preview.transparency} %`;
+    document.querySelectorAll('#setColor button').forEach(b => b.setAttribute('aria-pressed', String(same('color') && b.dataset.v === themes[chosen()[0]].color)));
+    document.querySelectorAll('#setKind button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === kind)));
+    $('setMixed').hidden = same('color') && same('transparency');
+    const tr = themes[chosen()[0]].transparency;
+    $('setTransp').value = tr;
+    $('setTranspOut').textContent = same('transparency') ? `${tr} %` : 'olika';
     document.querySelectorAll('#setInterval button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === st.interval)));
     document.querySelectorAll('[data-set]').forEach(el => { el.checked = !!st[el.dataset.set]; });
     $('setMorningTime').value = st.morningTime;
@@ -116,15 +126,23 @@ WX.settingsView = (app, { onFollow } = {}) => {
   $('setColor').addEventListener('click', e => {
     const b = e.target.closest('button[data-v]');
     if (!b) return;
-    preview.color = b.dataset.v;
-    save({ widgetColor: preview.color });
+    setTheme({ color: b.dataset.v });
+    saveThemes();
+  });
+  $('setKind').addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]');
+    if (b) { kind = b.dataset.v; paint(); }
+  });
+  $('wprev').addEventListener('click', e => {
+    const b = e.target.closest('button[data-kind]');
+    if (b) { kind = b.dataset.kind === kind ? 'all' : b.dataset.kind; paint(); }
   });
   $('setTransp').addEventListener('input', e => {
-    preview.transparency = +e.target.value;
-    $('setTranspOut').textContent = `${preview.transparency} %`;
+    setTheme({ transparency: +e.target.value });
+    $('setTranspOut').textContent = `${+e.target.value} %`;
     paintPreview();
   });
-  $('setTransp').addEventListener('change', e => save({ widgetTransparency: +e.target.value }));
+  $('setTransp').addEventListener('change', e => { setTheme({ transparency: +e.target.value }); saveThemes(); });
   $('setInterval').addEventListener('click', e => {
     const b = e.target.closest('button[data-v]');
     if (b) save({ interval: +b.dataset.v });

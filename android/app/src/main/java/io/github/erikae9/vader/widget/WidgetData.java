@@ -62,9 +62,7 @@ public final class WidgetData {
         JSONObject o = new JSONObject();
         try {
             for (String k : FLAGS) o.put(k, flag(c, k));
-            JSONObject t = theme(c);
-            o.put("widgetColor", t.getString("color")).put("widgetTransparency", t.getInt("transparency"))
-                .put("interval", interval(c)).put("morningTime", morningTime(c));
+            o.put("widgetThemes", themes(c)).put("interval", interval(c)).put("morningTime", morningTime(c));
         } catch (Exception ignored) {}
         return o;
     }
@@ -73,11 +71,14 @@ public final class WidgetData {
     static void applySettings(Context c, JSONObject s) {
         SharedPreferences.Editor e = prefs(c).edit();
         for (String k : FLAGS) if (s.has(k)) e.putBoolean(k, s.optBoolean(k));
-        if (s.has("widgetColor")) {
-            String col = s.optString("widgetColor");
-            if (col.equals("dark") || col.equals("grey") || col.equals("light")) e.putString("color", col);
+        JSONObject changed = s.optJSONObject("widgetThemes");   // {large: {color, transparency}, …}, bara de som ändras
+        if (changed != null) for (String kind : WeatherWidget.KINDS.keySet()) {
+            JSONObject t = changed.optJSONObject(kind);
+            if (t == null) continue;
+            String col = t.optString("color");
+            if (col.equals("dark") || col.equals("grey") || col.equals("light")) e.putString("color." + kind, col);
+            if (t.has("transparency")) e.putInt("transparency." + kind, Math.max(0, Math.min(100, t.optInt("transparency", 50))));
         }
-        if (s.has("widgetTransparency")) e.putInt("transparency", Math.max(0, Math.min(100, s.optInt("widgetTransparency", 50))));
         if (s.has("interval")) {
             int m = s.optInt("interval", 30);
             e.putInt("interval", m <= 30 ? 30 : m <= 60 ? 60 : 120);
@@ -86,8 +87,22 @@ public final class WidgetData {
         e.apply();
     }
 
-    /** {color, transparency} till js/native-widgets.js */
-    static JSONObject theme(Context c) {
+    /** Varje sorts widget med sin färg och genomskinlighet: {large: {color, transparency}, …} */
+    static JSONObject themes(Context c) {
+        SharedPreferences p = prefs(c);
+        JSONObject common = commonTheme(c), out = new JSONObject();
+        try {
+            for (String kind : WeatherWidget.KINDS.keySet()) {
+                out.put(kind, new JSONObject()
+                    .put("color", p.getString("color." + kind, common.optString("color", "dark")))
+                    .put("transparency", p.getInt("transparency." + kind, common.optInt("transparency", 50))));
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    /** Det gemensamma valet från före version 1.0.13; gäller tills widgeten får ett eget */
+    private static JSONObject commonTheme(Context c) {
         SharedPreferences p = prefs(c);
         String color = p.getString("color", null);
         int tr = p.getInt("transparency", 50);

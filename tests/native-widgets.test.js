@@ -106,3 +106,12 @@ test('små och stora storlekar ger giltig SVG', () => {
   const out = render({ ...base, sizes });
   for (const [k, s] of Object.entries(out)) assertSvg(s, sizes[k]);
 });
+
+test('varje sorts widget kan ha egen färg och genomskinlighet', () => {
+  const themes = { large: { color: 'light', transparency: 0 }, hours: { color: 'dark', transparency: 100 } };
+  const out = render({ ...base, themes });
+  const only = (key, theme) => render({ ...base, theme, sizes: { [key]: SIZES[key] } })[key];
+  for (const [key, svg] of Object.entries(out)) {
+    assert.equal(svg, only(key, themes[key.split(':')[0]] ?? base.theme), key);
+  }
+});

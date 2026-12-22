@@ -15,16 +15,16 @@ const WX = global.WX;
 // text, symboler och grafer är alltid heltäckande.
 const PALETTES = {
   dark: { bg: '#0e1620', ink: '#ffffff', ink2: '#e6ecf2', ink3: '#c9d2dc', line: '#ffffff', lineOp: 0.28,
-    warm: '#ffb4a6', cold: '#a8d0ff', precip: '#bcdcff', band: '#a8d0ff', bandOp: 0.22, night: '#000000', nightOp: 0.16,
-    sun: '#ffc83d', moon: '#ffe9a8', cloud: '#eef2f6', cloudDark: '#b9c4d1', rain: '#a8d0ff', snow: '#dcecff', bolt: '#ffc83d', fog: '#c6cfd9',
+    warm: '#ffb4a6', cold: '#52b8ff', precip: '#3dafff', band: '#3dafff', bandOp: 0.26, night: '#000000', nightOp: 0.16,
+    sun: '#ffc83d', moon: '#ffe9a8', cloud: '#eef2f6', cloudDark: '#b9c4d1', rain: '#52b8ff', snow: '#dcecff', bolt: '#ffc83d', fog: '#c6cfd9',
     YELLOW: '#ffd24a', ORANGE: '#ffa64d', RED: '#ff7b80' },
   grey: { bg: '#76828f', ink: '#ffffff', ink2: '#eef1f5', ink3: '#e0e5eb', line: '#96a1ad', lineOp: 1,
-    warm: '#ffd3c8', cold: '#dcedff', precip: '#d9ebff', band: '#ffffff', bandOp: 0.2, night: '#141c28', nightOp: 0.13,
-    sun: '#ffcf3f', moon: '#e6ecf3', cloud: '#e9eef4', cloudDark: '#b9c4d1', rain: '#a6d0ff', snow: '#e3f0ff', bolt: '#ffcf3f', fog: '#c6cfd9',
+    warm: '#ffd3c8', cold: '#8ed6ff', precip: '#7fd0ff', band: '#8ed6ff', bandOp: 0.26, night: '#141c28', nightOp: 0.13,
+    sun: '#ffcf3f', moon: '#e6ecf3', cloud: '#e9eef4', cloudDark: '#b9c4d1', rain: '#8ed6ff', snow: '#e3f0ff', bolt: '#ffcf3f', fog: '#c6cfd9',
     YELLOW: '#ffd24a', ORANGE: '#ffa64d', RED: '#ff7b80' },
   light: { bg: '#ffffff', ink: '#142235', ink2: '#46566b', ink3: '#68788b', line: '#dde3ea', lineOp: 1,
-    warm: '#d0412e', cold: '#2a6fc4', precip: '#2c84d4', band: '#2a6fc4', bandOp: 0.16, night: '#1c304e', nightOp: 0.06,
-    sun: '#f0a500', moon: '#95a7bf', cloud: '#c4cedb', cloudDark: '#8293a8', rain: '#2c84d4', snow: '#5d98d6', bolt: '#f0b000', fog: '#98a5b4',
+    warm: '#d0412e', cold: '#0060e6', precip: '#0a7cf5', band: '#0060e6', bandOp: 0.16, night: '#1c304e', nightOp: 0.06,
+    sun: '#f0a500', moon: '#95a7bf', cloud: '#c4cedb', cloudDark: '#8293a8', rain: '#0a7cf5', snow: '#5d98d6', bolt: '#f0b000', fog: '#98a5b4',
     YELLOW: '#e9b800', ORANGE: '#ec7a00', RED: '#d2232f' },
 };
 
@@ -53,7 +53,7 @@ function styleBlock(c) {
 .p-band{fill:${c.band};fill-opacity:${c.bandOp}}
 .p-zero{stroke:${c.line};stroke-opacity:${c.lineOp};stroke-dasharray:2 3}
 .p-base,.p-day{stroke:${c.line};stroke-opacity:${c.lineOp}}
-.p-temp{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.p-temp{fill:none;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
 .p-bar,.p-risk{fill:${c.precip}}
 .p-bar-hi{fill:${c.precip};fill-opacity:.22}
 .p-arrow{fill:${c.ink2}}
@@ -278,11 +278,11 @@ const KINDS = { large, precip, tomorrow, hours };
 
 // input: { raw: {met, smhi}, warnings: SMHI:s varnings-JSON eller null,
 //   loc: {name, lat, lon}, mode, theme: {color, transparency}, nowMs, fetchedAtMs,
+//   themes: { large: {color, transparency}, … } (egna färger per sorts widget, annars theme),
 //   sizes: { large: [b, h], precip: [b, h], … } i dp }
 // Ger { large: '<svg…>', … } för de storlekar som efterfrågas.
 WX.renderNativeWidgets = input => {
   const nowMs = input.nowMs ?? Date.now();
-  const c = resolveTheme(input.theme);
   const loc = input.loc;
   const out = {};
   let ctx = null;
@@ -293,14 +293,15 @@ WX.renderNativeWidgets = input => {
     if (wd) {
       let warnings = [];
       if (input.warnings) { try { warnings = WX.parseWarnings(input.warnings, loc.lat, loc.lon, { nowMs }); } catch { warnings = []; } }
-      ctx = { wd, i: WX.nowIndex(wd, nowMs), loc, warnings, c, nowMs, fetchedAt: input.fetchedAtMs ? new Date(input.fetchedAtMs) : null };
+      ctx = { wd, i: WX.nowIndex(wd, nowMs), loc, warnings, nowMs, fetchedAt: input.fetchedAtMs ? new Date(input.fetchedAtMs) : null };
     }
   }
   // Nycklar "large" eller "large:12" (en per widget på hemskärmen)
   for (const [key, [W, H]] of Object.entries(input.sizes || {})) {
     const kind = key.split(':')[0];
     if (!KINDS[kind] || !(W > 0 && H > 0)) continue;
-    const inner = ctx ? KINDS[kind](ctx, W, H)
+    const c = resolveTheme(input.themes?.[kind] ?? input.theme);
+    const inner = ctx ? KINDS[kind]({ ...ctx, c }, W, H)
       : text(14, H / 2 - 4, fit(loc?.name || 'Eriks Väder', 13, W - 28, true), 13, c.ink, { weight: 700 })
         + text(14, H / 2 + 13, 'Ingen prognos just nu', 11.5, c.ink2);
     out[key] = frame(W, H, c, inner);

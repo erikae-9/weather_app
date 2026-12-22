@@ -460,6 +460,11 @@ footer a { color: var(--ink-2); }
 .set-time { font: 600 .95rem var(--font-ui); padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--page); color: var(--ink); }
 .wprev { margin: 12px -4px 4px; border-radius: 12px; padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; transition: background .2s; }
 .wprev img { width: 100%; height: auto; display: block; }
+.wprev button { border: 0; background: none; padding: 0; border-radius: 20px; outline-offset: 3px; }
+.wprev button[aria-pressed="true"] { outline: 2.5px solid var(--accent); }
+.wkind { flex-wrap: wrap; }
+.wkind .seg { width: 100%; }
+.wkind .seg button { flex: 1 1 auto; padding: 7px 4px; }
 .wprev .wl { grid-column: 1 / -1; }
 .wprev-bg { display: flex; gap: 6px; justify-content: flex-end; padding-bottom: 6px; }
 .wprev-bg button { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); padding: 0; }
@@ -580,7 +585,7 @@ footer a { color: var(--ink-2); }
 
     <div class="set-card">
       <h3>Plats</h3>
-      <div class="set-row"><div class="set-txt"><b>Följ min position</b><span>Appen och widgetarna visar vädret där du är. Platser du söker fram visas bara i appen.</span><span class="set-warn" data-warn="location" hidden></span></div>
+      <div class="set-row"><div class="set-txt"><b>Följ min position</b><span>Appen och widgetarna visar vädret där du är. Du kan ändå söka fram andra platser; de visas bara i appen.</span><span class="set-warn" data-warn="location" hidden></span></div>
         <label class="switch"><input type="checkbox" id="setFollow" aria-label="Följ min position"><i></i></label></div>
       <div class="set-row sub" id="rowFollowBg"><div class="set-txt"><b>Även när appen är stängd</b><span>Widgetar och notiser flyttar med dig. Android frågar om appen får använda platsen hela tiden.</span><span class="set-warn" data-warn="backgroundLocation" hidden></span></div>
         <label class="switch"><input type="checkbox" id="setFollowBg" aria-label="Följ positionen även när appen är stängd"><i></i></label></div>
@@ -590,7 +595,9 @@ footer a { color: var(--ink-2); }
       <h3>Widgetar</h3>
       <div class="wprev" id="wprev" aria-label="Förhandsvisning av widgetarna"></div>
       <div class="wprev-bg" role="group" aria-label="Bakgrund i förhandsvisningen" id="wprevBg"></div>
-      <div class="set-row"><div class="set-txt"><b>Färg</b></div>
+      <div class="set-row wkind"><div class="set-txt"><b>Ändra</b><span>Välj här eller tryck på en widget ovanför.</span></div>
+        <div class="seg" role="group" aria-label="Vilken widget som ändras" id="setKind"><button type="button" data-v="all">Alla</button><button type="button" data-v="large">Stor</button><button type="button" data-v="precip">Nederbörd</button><button type="button" data-v="tomorrow">Imorgon</button><button type="button" data-v="hours">Timmar</button></div></div>
+      <div class="set-row"><div class="set-txt"><b>Färg</b><span id="setMixed" hidden>Widgetarna har olika inställningar. Ett val här gäller alla.</span></div>
         <div class="seg" role="group" aria-label="Widgetarnas färg" id="setColor"><button type="button" data-v="dark">Mörk</button><button type="button" data-v="grey">Grå</button><button type="button" data-v="light">Ljus</button></div></div>
       <div class="set-row" style="padding-bottom:4px"><div class="set-txt"><b>Genomskinlighet</b><span>Bara bakgrunden; text och grafer syns alltid fullt ut.</span></div></div>
       <div class="set-range"><input type="range" min="0" max="100" step="5" id="setTransp" aria-label="Genomskinlighet"><output id="setTranspOut" for="setTransp"></output></div>
@@ -705,8 +712,10 @@ function paintTheme() {
 }
 $('themeBtn').onclick = () => { WX.theme.toggle(THEME_KEY); paintTheme(); if (S.wd) { dirty.oversikt = true; renderView(); } };
 paintTheme();
-app.bindSearch($('q'), $('searchPop'));
-$('geoBtn').onclick = () => app.geolocate();
+// En ny plats vald från Inställningar: visa vädret där
+const leaveSettings = () => { if (router.current() === 'installningar') location.hash = '#oversikt'; };
+app.bindSearch($('q'), $('searchPop'), { onPick: leaveSettings });
+$('geoBtn').onclick = () => { leaveSettings(); app.geolocate(); };
 $('favBtn').onclick = () => { app.toggleFav(); renderBand(); };
 $('pApply').onclick = () => {
   const A = WX.parseLocalInput($('pFrom').value), B = WX.parseLocalInput($('pTo').value);
@@ -748,11 +757,13 @@ function renderBand() {
   $('favBtn').setAttribute('aria-pressed', String(app.isFav()));
   $('favBtn').setAttribute('aria-label', app.isFav() ? 'Ta bort från favoriter' : 'Spara som favorit');
   const eff = app.effectiveMode();
-  $('meta').innerHTML = (app.follow && S.loc.position ? '<span class="follow-chip"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.5 1.5L1.5 7l5.5 2 2 5.5z" fill="currentColor"/></svg>Följer dig</span>' : '')
+  $('meta').innerHTML = (app.follow && S.loc.position ? '<span class="follow-chip"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.5 1.5L1.5 7l5.5 2 2 5.5z" fill="currentColor"/></svg>Följer dig</span>'
+      : app.follow ? '<button type="button" class="linkbtn" id="backHere">Till min position</button>' : '')
     + `<span>Uppdaterad ${WX.hhmm(S.fetchedAt)}</span>`
     + `<label>Källa <select id="src" title="Prognoskälla">${WX.MODES.map(m => `<option value="${m.id}" ${m.id === eff ? 'selected' : ''} ${app.modeAvailable(m.id) ? '' : 'disabled'}>${m.label}</option>`).join('')}</select></label>`
     + (S.live ? '' : '<span class="demo" title="met.no och SMHI gick inte att nå härifrån. Visar påhittad exempeldata.">Exempeldata</span>');
   $('src').onchange = e => app.setMode(e.target.value);
+  if ($('backHere')) $('backHere').onclick = () => app.geolocate();
   const wd = S.wd, D = wd.data, i = WX.nowIndex(wd), tv = D.temp[i];
   $('now').innerHTML = `${WX.icon(D.symbols[i], 50)}<span class="t ${tv < 0 ? 'cold' : tv >= 20 ? 'warm' : ''}">${WX.fmtTemp(tv)}</span>
     <span class="d"><span class="k">Just nu, ${WX.hh(wd.times[i])}:00</span><b>${WX.describe(D.symbols[i])}</b><span>Känns som ${WX.fmtTemp(D.feels_like[i])} · ${WX.windDir(D.wind_direction[i])} ${WX.fmt(D.wind[i])} m/s</span></span>`;
