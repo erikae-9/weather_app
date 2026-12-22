@@ -29,7 +29,8 @@ Håll fingret på hemskärmen → *Widgetar* → *Eriks Väder*. Fyra storlekar:
 Widgetarna visar platsen och källan som senast var vald i appen (eller din position, se
 nedan). De uppdateras med valt intervall (Android kan skjuta på det när telefonen vilar)
 och direkt när appen byter plats. Ett tryck öppnar appen. Färg (mörk, grå, ljus) och
-genomskinlighet (0–100 %, bara bakgrunden) väljs under *Inställningar* i appen.
+genomskinlighet (0–100 %, bara bakgrunden) väljs för varje sorts widget, eller alla
+på en gång, under *Inställningar* i appen.
 
 Så fungerar det: `widget/WidgetWorker.java` hämtar prognosen från met.no och SMHI,
 och `widget/WidgetRenderer.java` kör webbplatsens egen ritkod (`js/native-widgets.js`,
@@ -46,7 +47,8 @@ widgeten att den behöver uppdateras.
 Fliken *Inställningar* finns bara i appen.
 
 - **Följ min position**: appen hämtar positionen när den öppnas och widgetarna visar
-  vädret där du är. Platser du söker fram visas bara i appen. *Även när appen är stängd*
+  vädret där du är. Platser du söker fram visas bara i appen, och ligger kvar tills du
+  trycker på *Till min position* eller har haft appen stängd en stund. *Även när appen är stängd*
   låter widgetar och notiser flytta med dig; då vill Android att appen får använda platsen
   "hela tiden". Ortnamnet kommer från OpenStreetMap.
 - **Nederbörd på väg**: var 15:e minut läses met.no:s radarprognos (nowcast) för platsen.

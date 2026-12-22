@@ -45,10 +45,11 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
   // I Android-appen: widgetar och notiser visar samma plats och källa som
   // appen. Med "Följ min position" bara positionen, inte platser du söker fram.
   app.follow = false;
-  const syncWidgets = () => {
+  const syncWidgets = (here = null) => {   // here: ny position medan en annan plats visas i appen
     if (!WX.native || WX.wantsDemo()) return;
     const args = { mode: S.mode, places: S.favs.map(f => ({ name: f.name, lat: f.lat, lon: f.lon })) };
-    if (!app.follow || S.loc.position) Object.assign(args, { name: S.loc.name, lat: S.loc.lat, lon: S.loc.lon, position: !!S.loc.position });
+    const p = here || (!app.follow || S.loc.position ? S.loc : null);
+    if (p) Object.assign(args, { name: p.name, lat: p.lat, lon: p.lon, position: !!p.position });
     WX.bridge('configure', args).catch(() => {});
   };
   app.syncWidgets = syncWidgets;
@@ -181,20 +182,31 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
   // ── POSITION ──
   // quiet: inga felmeddelanden (automatiskt när appen öppnas med "Följ min position")
   let lastGeo = 0;
+  // En plats man själv väljer ligger kvar: positionen som kommer senare, eller
+  // när man är tillbaka i appen, flyttar då bara widgetarna. Efter en längre
+  // paus, eller med positionsknappen, följer appen positionen igen.
+  let picked = false, pickSeq = 0, hiddenAt = 0;
+  app.choose = loc => { picked = true; pickSeq++; return app.load(loc); };
   const near = (a, b) => a && b && WX.distanceKm(a.lat, a.lon, b.lat, b.lon) < 1.5;
   app.geolocate = ({ quiet = false } = {}) => new Promise(resolve => {
     if (!navigator.geolocation) { if (!quiet) onError?.('Din webbläsare kan inte dela position. Sök efter platsen i stället.'); return resolve(false); }
+    const seq = pickSeq;
+    const keep = () => pickSeq !== seq || (quiet && picked);   // en annan plats har valts
     navigator.geolocation.getCurrentPosition(
       async pos => {
         lastGeo = Date.now();
         const lat = pos.coords.latitude, lon = pos.coords.longitude;
         // Samma ställe som nyss: behåll namn och prognos
-        if (S.loc.position && near(S.loc, { lat, lon })) { syncWidgets(); app.reloadIfStale(); return resolve(true); }
+        if (S.loc.position && !keep() && near(S.loc, { lat, lon })) { syncWidgets(); app.reloadIfStale(); return resolve(true); }
         const place = await Promise.race([WX.reverseGeocode(lat, lon), new Promise(r => setTimeout(() => r(null), 3500))]);
-        app.load({ name: place?.name || 'Min position', detail: place?.detail || `${lat.toFixed(3)}, ${lon.toFixed(3)}`, lat, lon, position: true });
+        const here = { name: place?.name || 'Min position', detail: place?.detail || `${lat.toFixed(3)}, ${lon.toFixed(3)}`, lat, lon, position: true };
+        if (keep()) { if (app.follow) syncWidgets(here); app.reloadIfStale(); return resolve(false); }
+        picked = false;
+        app.load(here);
         resolve(true);
       },
       err => {
+        if (quiet) app.reloadIfStale();
         if (!quiet) onError?.(err.code === 1 ? (WX.native ? 'Appen får inte använda platsen. Tillåt det under Inställningar, eller sök efter platsen.' : 'Positionen är blockerad. Tillåt platsåtkomst i webbläsaren, eller sök efter platsen.') : `Kunde inte hämta positionen (${err.message}).`);
         resolve(false);
       },
@@ -222,7 +234,7 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
   // senaste. Pil upp/ned + Enter fungerar. Koordinater ("64.7, 20.9") går också.
   app.bindSearch = (input, pop, { onPick } = {}) => {
     let items = [], active = -1, timer = null, seq = 0;
-    const pick = (loc) => { close(); input.value = ''; input.blur(); onPick?.(loc); app.load(loc); };
+    const pick = (loc) => { close(); input.value = ''; input.blur(); onPick?.(loc); app.choose(loc); };
     const close = () => { pop.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; };
     const row = (loc, k, tag) => `<li role="option" id="${pop.id}-o${k}" class="sp-item" data-k="${k}" aria-selected="${k === active}">
         <span class="sp-name">${WX.esc(loc.name)}</span><span class="sp-detail">${WX.esc(loc.detail || `${loc.lat.toFixed(3)}, ${loc.lon.toFixed(3)}`)}</span>${tag ? `<span class="sp-tag">${tag}</span>` : ''}</li>`;
@@ -287,8 +299,9 @@ WX.createApp = ({ prefix, onData, onPeriod, onLoading, onError, onWarnings }) =>
   };
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
-    if (app.follow && Date.now() - lastGeo > 10 * 60e3) app.geolocate({ quiet: true });
+    if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 30 * 60e3) picked = false;
+    if (app.follow && (Date.now() - lastGeo > 10 * 60e3 || (!picked && !S.loc.position))) app.geolocate({ quiet: true });
     else app.reloadIfStale();
   });
   return app;

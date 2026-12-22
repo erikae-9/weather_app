@@ -125,7 +125,7 @@ final class WidgetRenderer {
             .put("warnings", warn != null ? new JSONTokener(warn).nextValue() : JSONObject.NULL)
             .put("loc", new JSONObject().put("name", WidgetData.name(c)).put("lat", WidgetData.lat(c)).put("lon", WidgetData.lon(c)))
             .put("mode", WidgetData.mode(c))
-            .put("theme", WidgetData.theme(c))
+            .put("themes", WidgetData.themes(c))
             .put("places", WidgetData.places(c))
             .put("nowMs", System.currentTimeMillis())
             .put("fetchedAtMs", WidgetData.fetchedAt(c) > 0 ? WidgetData.fetchedAt(c) : JSONObject.NULL)
