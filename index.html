@@ -72,7 +72,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 400 15px/1.55 var(--font-ui); -webkit-font-smoothing: antialiased; }
+/* Appen ritar bakom statusfältet: börja under det, annars täcks sökrutan */
+body { margin: 0; padding-top: env(safe-area-inset-top, 0px); background: var(--page); color: var(--ink); font: 400 15px/1.55 var(--font-ui); -webkit-font-smoothing: antialiased; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--page); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
