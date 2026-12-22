@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Vind-E i en färg, för temade ikoner -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-  <group android:translateX="17.20" android:translateY="17.20" android:scaleX="1.15" android:scaleY="1.15">
-    <path android:fillColor="#FFFFFF" android:pathData="M44,13a6,6 0 1 0 12,0a6,6 0 1 0 -12,0zM15,15h27a4,4 0 0 1 4,4v0a4,4 0 0 1 -4,4h-27a4,4 0 0 1 -4,-4v-0a4,4 0 0 1 4,-4zM15,15h0a4,4 0 0 1 4,4v4a4,4 0 0 1 -4,4h-0a4,4 0 0 1 -4,-4v-4a4,4 0 0 1 4,-4zM12.5,15a4.5,4.5 0 1 0 9,0a4.5,4.5 0 1 0 -9,0zM19.5,14a6.5,6.5 0 1 0 13,0a6.5,6.5 0 1 0 -13,0zM30,15a6,6 0 1 0 12,0a6,6 0 1 0 -12,0zM38,18a4,4 0 1 0 8,0a4,4 0 1 0 -8,0zM15,31h19a4,4 0 0 1 4,4v0a4,4 0 0 1 -4,4h-19a4,4 0 0 1 -4,-4v-0a4,4 0 0 1 4,-4zM15,31h0a4,4 0 0 1 4,4v4a4,4 0 0 1 -4,4h-0a4,4 0 0 1 -4,-4v-4a4,4 0 0 1 4,-4zM12.5,31a4.5,4.5 0 1 0 9,0a4.5,4.5 0 1 0 -9,0zM19,30a6,6 0 1 0 12,0a6,6 0 1 0 -12,0zM27.5,33a4.5,4.5 0 1 0 9,0a4.5,4.5 0 1 0 -9,0zM15,47h29a4,4 0 0 1 4,4v0a4,4 0 0 1 -4,4h-29a4,4 0 0 1 -4,-4v-0a4,4 0 0 1 4,-4zM12.5,47a4.5,4.5 0 1 0 9,0a4.5,4.5 0 1 0 -9,0zM20.5,46a6.5,6.5 0 1 0 13,0a6.5,6.5 0 1 0 -13,0zM32,47a6,6 0 1 0 12,0a6,6 0 1 0 -12,0zM40,50a4,4 0 1 0 8,0a4,4 0 1 0 -8,0z"/>
-  </group>
+    <path android:fillColor="#FFFFFF" android:pathData="M60.5,36.5a8.5,8.5 0 1,1 17,0a8.5,8.5 0 1,1 -17,0z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M37 38H51.5"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M37 50.5H62"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M37 63H63a7.5 7.5 0 1 1-5.3 12.8"/>
 </vector>

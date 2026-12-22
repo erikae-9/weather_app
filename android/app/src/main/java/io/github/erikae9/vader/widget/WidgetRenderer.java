@@ -185,11 +185,14 @@ final class WidgetRenderer {
         return v;
     }
 
-    private static Bitmap toBitmap(String svgText, int wPx, int hPx) throws Exception {
+    static Bitmap toBitmap(String svgText, int wPx, int hPx) throws Exception {
         // Hemskärmen tål bara så stora bilder: skala ned mycket stora widgetar
         float scale = Math.min(1f, (float) Math.sqrt(1_500_000.0 / (wPx * (double) hPx)));
         int bw = Math.max(1, Math.round(wPx * scale)), bh = Math.max(1, Math.round(hPx * scale));
         SVG svg = SVG.getFromString(svgText);
+        // Storleken i filen är i dp; utan detta ritas den med lika många pixlar, i ett hörn av widgeten
+        svg.setDocumentWidth("100%");
+        svg.setDocumentHeight("100%");
         Bitmap bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
         svg.renderToCanvas(new Canvas(bmp), RenderOptions.create().viewPort(0, 0, bw, bh));
         return bmp;
