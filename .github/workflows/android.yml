@@ -76,6 +76,10 @@ jobs:
             echo "::warning::Ingen signeringsnyckel (ANDROID_KEYSTORE_BASE64) – bygger utan release."
           fi
 
+      - name: Test av widgetarnas ritning
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
       - name: Bygg APK
         working-directory: android
         env:
