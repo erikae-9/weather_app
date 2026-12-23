@@ -21,14 +21,15 @@ Håll fingret på hemskärmen → *Widgetar* → *Eriks Väder*. Fyra storlekar:
 
 | Widget | Storlek | Visar |
 |---|---|---|
-| Väder | 4×2 | nu-läget och meteogram för närmaste dygnet |
+| Väder | 4×2 | allt om nuet, och graf eller siffror för 24 h, 3 dygn eller 10 dygn |
+| Dagar | 4×2 | veckan, och en vald dag hel eller delad i morgon/dag/kväll/natt |
 | Nederbörd | 2×2 | när regn eller snö börjar eller slutar, och hur mycket |
 | Imorgon | 2×2 | morgondagens väder, högsta/lägsta, nederbörd, byar, sol |
 | Timmar | 4×1 | kommande timmar |
 
 Widgetarna visar platsen och källan som senast var vald i appen (eller din position, se
 nedan). De uppdateras med valt intervall (Android kan skjuta på det när telefonen vilar)
-och direkt när appen byter plats. Ett tryck öppnar appen. Färg (mörk, grå, ljus) och
+och direkt när appen byter plats. Ett tryck öppnar appen, utom på knapparna i de två stora (se nedan). Färg (mörk, grå, ljus) och
 genomskinlighet (0–100 %, bara bakgrunden) väljs för varje sorts widget, eller alla
 på en gång, under *Inställningar* i appen.
 
@@ -38,6 +39,19 @@ som använder samma `js/meteogram.js` som widget.html) i Androids inbyggda
 JavaScript-motor. Ut kommer en SVG-bild per widget, som ritas till en bild på
 hemskärmen. Ritkoden går alltså att ändra och testa som vanlig webbkod
 (`tests/native-widgets.test.js`).
+
+### Tryck i de stora widgetarna
+
+`js/native-widgets-large.js` ritar *Väder* och *Dagar*. Där går det att trycka på vy, längd,
+en tid, en dag, och på platsnamnet (går runt bland favoriterna). Ritkoden lämnar en lista med
+tryckytor; `WidgetRenderer` lägger en osynlig ruta (`widget_zone.xml`) för varje ovanpå bilden.
+Ett tryck går till `WeatherWidget.onReceive`, som sparar ändringen för just den widgeten
+(`WidgetData.changeState`) och ritar om den. En vald tid släpps efter 10 minuter och en vald
+dag efter en timme (syns vid nästa uppdatering); vy, längd och plats ligger kvar.
+JavaScript-motorn får vara igång i 45 sekunder efter ett tryck, så att nästa går snabbare.
+
+Osäkerheten skrivs åt varje håll för sig: *+1/−3* betyder upp till 1° varmare eller 3° kallare.
+*±2* står bara när den är lika stor åt båda hållen.
 
 JavaScript-motorn kommer med *Android System WebView*. Är den för gammal står det i
 widgeten att den behöver uppdateras.

@@ -46,6 +46,7 @@ public class WidgetWorker extends Worker {
         boolean force = getInputData().getBoolean("fetch", false);
         long stale = (WidgetData.interval(c) - 5) * 60_000L;
         if (force || System.currentTimeMillis() - WidgetData.fetchedAt(c) > stale) WidgetData.fetch(c);
+        WidgetData.fetchOthers(c, stale);
         WidgetRenderer.refresh(c, false);
         return Result.success();
     }

@@ -12,7 +12,10 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Plats, källa och inställningar för widgetar och notiser, och den senast
@@ -25,8 +28,8 @@ public final class WidgetData {
     static final double DEFAULT_LAT = 64.662, DEFAULT_LON = 20.624;
     // met.no vill att anrop säger vilken app de kommer från
     static final String USER_AGENT = "EriksVader/1.0 (+https://github.com/erikae-9/weather_app)";
-    // Widgetarna behöver bara de närmaste dygnen; resten skärs bort innan JavaScript-motorn får datan
-    private static final int KEEP_HOURS = 72;
+    // Så många tidssteg sparas: räcker för tio dygn (timvis i början, sedan 6 timmar)
+    private static final int KEEP_STEPS = 160;
 
     private WidgetData() {}
 
@@ -137,10 +140,94 @@ public final class WidgetData {
     static String mode(Context c) { return prefs(c).getString("mode", "met"); }
     static long fetchedAt(Context c) { return prefs(c).getLong("fetchedAt", 0); }
 
+    // ── Det man har tryckt fram i en widget ──
+
+    /** Läget för widgeten "sort:id": {view, range, sel, day, mode, place, at} (tolkas av js/native-widgets-large.js) */
+    static JSONObject state(Context c, String key) {
+        try {
+            return new JSONObject(prefs(c).getString("state." + key, "{}"));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    /** Ändrar de nycklar som finns i set (null tar bort) och noterar tiden. */
+    static void changeState(Context c, String key, JSONObject set, long now) {
+        JSONObject s = state(c, key);
+        try {
+            for (Iterator<String> it = set.keys(); it.hasNext(); ) {
+                String k = it.next();
+                if (set.isNull(k)) s.remove(k); else s.put(k, set.get(k));
+            }
+            s.put("at", now);
+        } catch (Exception ignored) {}
+        prefs(c).edit().putString("state." + key, s.toString()).commit();
+    }
+
+    static void forgetState(Context c, String key) {
+        prefs(c).edit().remove("state." + key).apply();
+    }
+
+    // ── Prognoser: appens plats (prefix "") och platser valda i en widget (prefix "other.<platsnyckel>.") ──
+
+    private static String prefix(String placeKey) { return "other." + placeKey + "."; }
+
+    static JSONObject raw(Context c, String prefix) throws Exception {
+        String met = cached(c, prefix + "met"), smhi = cached(c, prefix + "smhi");
+        return new JSONObject().put("met", met != null ? new JSONObject(met) : JSONObject.NULL)
+            .put("smhi", smhi != null ? new JSONObject(smhi) : JSONObject.NULL);
+    }
+
+    /** Prognoserna för de platser som är valda i widgetarna: {platsnyckel: {raw, fetchedAtMs}} */
+    static JSONObject others(Context c, JSONObject states) throws Exception {
+        JSONObject out = new JSONObject();
+        for (Iterator<String> it = states.keys(); it.hasNext(); ) {
+            JSONObject place = states.getJSONObject(it.next()).optJSONObject("place");
+            String key = place != null ? place.optString("key") : "";
+            if (key.isEmpty() || out.has(key) || !prefs(c).contains(prefix(key) + "fetchedAt")) continue;
+            out.put(key, new JSONObject().put("raw", raw(c, prefix(key))).put("fetchedAtMs", prefs(c).getLong(prefix(key) + "fetchedAt", 0)));
+        }
+        return out;
+    }
+
+    /** Är prognosen för platsen som är vald i widgeten äldre än maxAge (eller saknas)? Nej om den visar appens plats. */
+    static boolean otherStale(Context c, String stateKey, long maxAge) {
+        JSONObject place = state(c, stateKey).optJSONObject("place");
+        return place != null && System.currentTimeMillis() - prefs(c).getLong(prefix(place.optString("key")) + "fetchedAt", 0) > maxAge;
+    }
+
+    /** Hämtar prognos för platser valda i widgetar när den är äldre än maxAge, och glömmer dem som ingen visar längre. */
+    static void fetchOthers(Context c, long maxAge) {
+        Map<String, JSONObject> used = new HashMap<>();
+        Map<String, ?> all = prefs(c).getAll();
+        for (String k : all.keySet()) if (k.startsWith("state.")) {
+            JSONObject place = state(c, k.substring(6)).optJSONObject("place");
+            if (place != null && !place.optString("key").isEmpty()) used.put(place.optString("key"), place);
+        }
+        SharedPreferences.Editor e = prefs(c).edit();
+        for (String k : all.keySet()) if (k.startsWith("other.")) {
+            boolean keep = false;
+            for (String u : used.keySet()) if (k.startsWith(prefix(u))) keep = true;
+            if (!keep) e.remove(k);
+        }
+        e.apply();
+        for (Map.Entry<String, JSONObject> u : used.entrySet()) {
+            String p = prefix(u.getKey());
+            if (System.currentTimeMillis() - prefs(c).getLong(p + "fetchedAt", 0) > maxAge)
+                fetchForecast(c, p, u.getValue().optDouble("lat"), u.getValue().optDouble("lon"));
+        }
+    }
+
     /** Hämtar prognos (met.no och SMHI) och SMHI:s varningar. Sant om minst en prognos kom. */
     static boolean fetch(Context c) {
-        double lat = lat(c), lon = lon(c);
-        String met = null, smhi = null, warn = null;
+        try {
+            prefs(c).edit().putString("warnings", get("https://opendata-download-warnings.smhi.se/ibww/api/version/1/warning.json")).apply();
+        } catch (Exception ignored) {}
+        return fetchForecast(c, "", lat(c), lon(c));
+    }
+
+    private static boolean fetchForecast(Context c, String prefix, double lat, double lon) {
+        String met = null, smhi = null;
         try {
             met = trimMet(get(String.format(Locale.US,
                 "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=%.4f&lon=%.4f", lat, lon)));
@@ -149,14 +236,10 @@ public final class WidgetData {
             smhi = trimSmhi(get(String.format(Locale.US,
                 "https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/lon/%.6f/lat/%.6f/data.json", lon, lat)));
         } catch (Exception ignored) {}
-        try {
-            warn = get("https://opendata-download-warnings.smhi.se/ibww/api/version/1/warning.json");
-        } catch (Exception ignored) {}
         if (met == null && smhi == null) return false;
-        SharedPreferences.Editor e = prefs(c).edit().putLong("fetchedAt", System.currentTimeMillis());
-        if (met != null) e.putString("met", met); else e.remove("met");
-        if (smhi != null) e.putString("smhi", smhi); else e.remove("smhi");
-        if (warn != null) e.putString("warnings", warn);
+        SharedPreferences.Editor e = prefs(c).edit().putLong(prefix + "fetchedAt", System.currentTimeMillis());
+        if (met != null) e.putString(prefix + "met", met); else e.remove(prefix + "met");
+        if (smhi != null) e.putString(prefix + "smhi", smhi); else e.remove(prefix + "smhi");
         e.apply();
         return true;
     }
@@ -187,13 +270,13 @@ public final class WidgetData {
     private static String trimMet(String json) throws Exception {
         JSONObject o = new JSONObject(json);
         JSONObject props = o.getJSONObject("properties");
-        props.put("timeseries", head(props.getJSONArray("timeseries"), KEEP_HOURS));
+        props.put("timeseries", head(props.getJSONArray("timeseries"), KEEP_STEPS));
         return o.toString();
     }
 
     private static String trimSmhi(String json) throws Exception {
         JSONObject o = new JSONObject(json);
-        o.put("timeSeries", head(o.getJSONArray("timeSeries"), KEEP_HOURS));
+        o.put("timeSeries", head(o.getJSONArray("timeSeries"), KEEP_STEPS));
         return o.toString();
     }
 

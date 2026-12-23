@@ -23,4 +23,19 @@
         android:text="@string/widget_loading"
         android:textColor="#FFFFFFFF"
         android:textSize="14sp" />
+
+    <!-- Osynliga tryckytor (widget_zone.xml), en per knapp, timme eller dag -->
+    <FrameLayout
+        android:id="@+id/widget_zones"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <ProgressBar
+        android:id="@+id/widget_busy"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_gravity="center"
+        android:indeterminate="true"
+        android:indeterminateTint="#FF52B8FF"
+        android:visibility="gone" />
 </FrameLayout>
