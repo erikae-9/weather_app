@@ -17,14 +17,17 @@ const PALETTES = {
   dark: { bg: '#0e1620', ink: '#ffffff', ink2: '#e6ecf2', ink3: '#c9d2dc', line: '#ffffff', lineOp: 0.28,
     warm: '#ffb4a6', cold: '#52b8ff', precip: '#3dafff', band: '#3dafff', bandOp: 0.26, night: '#000000', nightOp: 0.16,
     sun: '#ffc83d', moon: '#ffe9a8', cloud: '#eef2f6', cloudDark: '#b9c4d1', rain: '#52b8ff', snow: '#dcecff', bolt: '#ffc83d', fog: '#c6cfd9',
+    wind: '#59dba9', pick: '#ffd24a', cloudFill: '#c3cedb', onPrecip: '#071018',
     YELLOW: '#ffd24a', ORANGE: '#ffa64d', RED: '#ff7b80' },
   grey: { bg: '#76828f', ink: '#ffffff', ink2: '#eef1f5', ink3: '#e0e5eb', line: '#96a1ad', lineOp: 1,
     warm: '#ffd3c8', cold: '#8ed6ff', precip: '#7fd0ff', band: '#8ed6ff', bandOp: 0.26, night: '#141c28', nightOp: 0.13,
     sun: '#ffcf3f', moon: '#e6ecf3', cloud: '#e9eef4', cloudDark: '#b9c4d1', rain: '#8ed6ff', snow: '#e3f0ff', bolt: '#ffcf3f', fog: '#c6cfd9',
+    wind: '#9ff0cc', pick: '#ffe17a', cloudFill: '#d5dde6', onPrecip: '#071018',
     YELLOW: '#ffd24a', ORANGE: '#ffa64d', RED: '#ff7b80' },
   light: { bg: '#ffffff', ink: '#142235', ink2: '#46566b', ink3: '#68788b', line: '#dde3ea', lineOp: 1,
     warm: '#d0412e', cold: '#0060e6', precip: '#0a7cf5', band: '#0060e6', bandOp: 0.16, night: '#1c304e', nightOp: 0.06,
-    sun: '#f0a500', moon: '#95a7bf', cloud: '#c4cedb', cloudDark: '#8293a8', rain: '#0a7cf5', snow: '#5d98d6', bolt: '#f0b000', fog: '#98a5b4',
+    sun: '#f0a500', moon: '#95a7bf', cloud: '#a3b2c4', cloudDark: '#6f8198', rain: '#0a7cf5', snow: '#5d98d6', bolt: '#f0b000', fog: '#98a5b4',
+    wind: '#12a06c', pick: '#b86200', cloudFill: '#8a9bb0', onPrecip: '#ffffff',
     YELLOW: '#e9b800', ORANGE: '#ec7a00', RED: '#d2232f' },
 };
 
@@ -83,7 +86,7 @@ const text = (x, y, s, size, fill, { weight = 400, anchor = 'start', op } = {}) 
 const icon = (sym, x, y, size) => `<g transform="translate(${n1(x)} ${n1(y)})">${WX.icon(sym, size).replace('<svg ', '<svg x="0" y="0" ')}</g>`;
 // Skugga: en mörk kopia av varje text, förskjuten en knapp pixel (AndroidSVG har inga filter)
 const withHalo = (svg, c) => !c.halo ? svg : svg.replace(/<text\b([^>]*)>([^<]*)<\/text>/g,
-  (m, a, t) => `<g transform="translate(0.6 0.9)"><text${a} style="fill:${c.halo};fill-opacity:.5">${t}</text></g>${m}`);
+  (m, a, t) => a.includes('class="nh"') ? m : `<g transform="translate(0.6 0.9)"><text${a} style="fill:${c.halo};fill-opacity:.5">${t}</text></g>${m}`);
 function frame(W, H, c, inner) {
   inner = withHalo(inner, c);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${styleBlock(c)}`
@@ -275,35 +278,51 @@ function hours(ctx, W, H) {
 }
 
 const KINDS = { large, precip, tomorrow, hours };
+// js/native-widgets-large.js lägger till graf-/sifferwidgeten och dagwidgeten
+WX.widgetKit = { KINDS, text, icon, fit, textW, n1, hhmm, topWarning, typeName, compact: large };
 
 // input: { raw: {met, smhi}, warnings: SMHI:s varnings-JSON eller null,
 //   loc: {name, lat, lon}, mode, theme: {color, transparency}, nowMs, fetchedAtMs,
 //   themes: { large: {color, transparency}, … } (egna färger per sorts widget, annars theme),
-//   sizes: { large: [b, h], precip: [b, h], … } i dp }
-// Ger { large: '<svg…>', … } för de storlekar som efterfrågas.
-WX.renderNativeWidgets = input => {
+//   sizes: { large: [b, h], precip: [b, h], … } i dp,
+//   states: { 'large:12': {view, range, sel, …} } (det man har tryckt fram i widgeten),
+//   places: [{name, lat, lon}] (favoriter), others: { nyckel: {raw, fetchedAtMs} } (deras prognoser) }
+// Ger { large: '<svg…>', … } för de storlekar som efterfrågas. zones fylls med
+// tryckytor i dp: { 'large:12': [{x, y, w, h, set: {ändring av states}, label}] }.
+WX.placeKey = p => `${(+p.lat).toFixed(4)},${(+p.lon).toFixed(4)}`;
+WX.renderNativeWidgets = (input, zones = {}) => {
   const nowMs = input.nowMs ?? Date.now();
-  const loc = input.loc;
-  const out = {};
-  let ctx = null;
-  if (input.raw && (input.raw.met || input.raw.smhi)) {
+  const main = input.loc, out = {}, made = {};
+  const places = [main, ...(input.places || []).filter(p => p && isFinite(p.lat) && isFinite(p.lon) && !(main && WX.distanceKm(main.lat, main.lon, p.lat, p.lon) < 1.5))];
+  const context = (loc, raw, fetchedAtMs) => {
+    if (!raw || !(raw.met || raw.smhi)) return null;
     let wd = null;
-    try { wd = WX.build(input.raw, input.mode || 'met', nowMs); }
-    catch { try { wd = WX.build(input.raw, 'met', nowMs); } catch { wd = null; } }   // okänt läge eller trasig data
-    if (wd) {
-      let warnings = [];
-      if (input.warnings) { try { warnings = WX.parseWarnings(input.warnings, loc.lat, loc.lon, { nowMs }); } catch { warnings = []; } }
-      ctx = { wd, i: WX.nowIndex(wd, nowMs), loc, warnings, nowMs, fetchedAt: input.fetchedAtMs ? new Date(input.fetchedAtMs) : null };
-    }
-  }
+    try { wd = WX.build(raw, input.mode || 'met', nowMs); }
+    catch { try { wd = WX.build(raw, 'met', nowMs); } catch { wd = null; } }   // okänt läge eller trasig data
+    if (!wd) return null;
+    let warnings = [];
+    if (input.warnings) { try { warnings = WX.parseWarnings(input.warnings, loc.lat, loc.lon, { nowMs }); } catch { warnings = []; } }
+    return { wd, i: WX.nowIndex(wd, nowMs), loc, warnings, nowMs, fetchedAt: fetchedAtMs ? new Date(fetchedAtMs) : null };
+  };
   // Nycklar "large" eller "large:12" (en per widget på hemskärmen)
   for (const [key, [W, H]] of Object.entries(input.sizes || {})) {
     const kind = key.split(':')[0];
     if (!KINDS[kind] || !(W > 0 && H > 0)) continue;
     const c = resolveTheme(input.themes?.[kind] ?? input.theme);
-    const inner = ctx ? KINDS[kind]({ ...ctx, c }, W, H)
-      : text(14, H / 2 - 4, fit(loc?.name || 'Eriks Väder', 13, W - 28, true), 13, c.ink, { weight: 700 })
-        + text(14, H / 2 + 13, 'Ingen prognos just nu', 11.5, c.ink2);
+    const state = input.states?.[key] || {}, list = zones[key] = [];
+    // Vald plats: 0 är appens plats. En borttagen favorit ger appens plats.
+    const pk = state.place?.key, pi = pk ? Math.max(0, places.findIndex((p, k) => k && WX.placeKey(p) === pk)) : 0;
+    const loc = places[pi], id = pi ? pk : '';
+    if (!(id in made)) made[id] = pi ? context(loc, input.others?.[id]?.raw, input.others?.[id]?.fetchedAtMs) : context(loc, input.raw, input.fetchedAtMs);
+    const ctx = made[id], next = places.length > 1 ? places[(pi + 1) % places.length] : null;
+    const nextPlace = next && { place: next === main ? null : { key: WX.placeKey(next), name: next.name, lat: +next.lat, lon: +next.lon } };
+    let inner;
+    if (ctx) inner = KINDS[kind]({ ...ctx, c, state, nextPlace, zone: (x, y, w, h, set, label) => list.push({ x: n1(x), y: n1(y), w: n1(w), h: n1(h), set, label }) }, W, H);
+    else {
+      inner = text(14, H / 2 - 4, fit(loc?.name || 'Eriks Väder', 13, W - 28, true), 13, c.ink, { weight: 700 })
+        + text(14, H / 2 + 13, pi ? 'Hämtar prognos …' : 'Ingen prognos just nu', 11.5, c.ink2);
+      if (nextPlace && pi) list.push({ x: 0, y: 0, w: W, h: H, set: nextPlace, label: 'Nästa plats' });
+    }
     out[key] = frame(W, H, c, inner);
   }
   return out;

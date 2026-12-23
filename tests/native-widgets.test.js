@@ -9,11 +9,11 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 // Samma filer och ordning som WidgetRenderer.java
-const FILES = ['forecast-sources.js', 'js/core.js', 'js/warnings.js', 'js/meteogram.js', 'js/native-widgets.js'];
+const FILES = ['forecast-sources.js', 'js/core.js', 'js/warnings.js', 'js/meteogram.js', 'js/native-widgets.js', 'js/native-widgets-large.js'];
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const LOC = { name: 'Skråmträsk', lat: 64.662, lon: 20.624 };
 const NOW = Date.parse('2026-12-21T08:00:00Z');
-const SIZES = { 'large:11': [350, 180], 'precip:12': [170, 170], 'tomorrow:13': [170, 170], 'hours:14': [350, 80] };
+const SIZES = { 'large:11': [350, 180], 'precip:12': [170, 170], 'tomorrow:13': [170, 170], 'hours:14': [350, 80], 'days:15': [372, 199] };
 
 function demo() {
   const c = vm.createContext({});
@@ -30,11 +30,11 @@ function render(input) {
   return JSON.parse(vm.runInContext(code, vm.createContext({}), { timeout: 5000 }));
 }
 
-// Som WidgetData.java: bara de första 72 tidsstegen sparas
+// Som WidgetData.java: bara de första 160 tidsstegen sparas
 function trimmed(raw) {
   const r = JSON.parse(JSON.stringify(raw));
-  r.met.properties.timeseries = r.met.properties.timeseries.slice(0, 72);
-  r.smhi.timeSeries = r.smhi.timeSeries.slice(0, 72);
+  r.met.properties.timeseries = r.met.properties.timeseries.slice(0, 160);
+  r.smhi.timeSeries = r.smhi.timeSeries.slice(0, 160);
   return r;
 }
 
@@ -48,7 +48,7 @@ function assertSvg(s, [W, H]) {
   assert.doesNotMatch(s, /var\(|rgba\(|paint-order|filter=|NaN|undefined/);
 }
 
-test('alla fyra widgetarna ritas i en tom JavaScript-motor', () => {
+test('alla fem widgetarna ritas i en tom JavaScript-motor', () => {
   const out = render(base);
   assert.deepEqual(Object.keys(out).sort(), Object.keys(SIZES).sort());
   for (const [k, s] of Object.entries(out)) assertSvg(s, SIZES[k]);
@@ -102,7 +102,7 @@ test('okänd widgettyp och orimliga storlekar hoppas över', () => {
 });
 
 test('små och stora storlekar ger giltig SVG', () => {
-  const sizes = { 'large:1': [180, 80], 'large:2': [600, 400], 'precip:3': [110, 80], 'tomorrow:4': [110, 80], 'hours:5': [180, 40], 'hours:6': [600, 120] };
+  const sizes = { 'large:1': [180, 80], 'large:2': [600, 400], 'precip:3': [110, 80], 'tomorrow:4': [110, 80], 'hours:5': [180, 40], 'hours:6': [600, 120], 'days:7': [180, 110], 'days:8': [600, 400], 'large:9': [300, 260], 'days:10': [280, 150] };
   const out = render({ ...base, sizes });
   for (const [k, s] of Object.entries(out)) assertSvg(s, sizes[k]);
 });
@@ -114,4 +114,101 @@ test('varje sorts widget kan ha egen färg och genomskinlighet', () => {
   for (const [key, svg] of Object.entries(out)) {
     assert.equal(svg, only(key, themes[key.split(':')[0]] ?? base.theme), key);
   }
+});
+
+// ── Tryck i de stora widgetarna ──────────────────────────────────────────────
+// Som appen: rita, tryck i en punkt (dp), spara ändringen, rita igen
+function phone(over = {}) {
+  const code = 'var window = globalThis;\n' + FILES.map(read).join('\n;\n');
+  const c = vm.createContext({});
+  vm.runInContext(code, c);
+  const input = { ...base, sizes: { 'large:1': [372, 199], 'days:2': [372, 199] }, states: {}, ...over };
+  let last;
+  const draw = () => last = JSON.parse(vm.runInContext(`(function (input) { var zones = {}; var widgets = WX.renderNativeWidgets(input, zones); return JSON.stringify({ widgets, zones }); })(${JSON.stringify(input)})`, c));
+  const tap = (key, x, y) => {
+    const z = last.zones[key].filter(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h).pop();   // den översta
+    if (!z) return null;
+    const s = { ...input.states[key], at: input.nowMs };
+    for (const [k, v] of Object.entries(z.set)) if (v == null) delete s[k]; else s[k] = v;
+    input.states[key] = s;
+    draw();
+    return z;
+  };
+  draw();
+  return { input, draw, tap, svg: key => last.widgets[key], zones: key => last.zones[key], label: (key, l) => last.zones[key].find(z => z.label === l) };
+}
+const mid = z => [z.x + z.w / 2, z.y + z.h / 2];
+
+test('tryckytorna ligger inom widgeten i alla storlekar och lägen', () => {
+  for (const [W, H] of [[372, 199], [300, 160], [411, 230], [600, 400]]) for (const view of ['graph', 'board']) for (const range of [24, 72, 240]) for (const mode of ['day', 'parts']) {
+    const p = phone({ sizes: { 'large:1': [W, H], 'days:2': [W, H] }, states: { 'large:1': { view, range }, 'days:2': { mode } } });
+    for (const k of ['large:1', 'days:2']) {
+      assertSvg(p.svg(k), [W, H]);
+      assert.ok(p.zones(k).length >= 9, `${k} ${view} ${range}`);
+      for (const z of p.zones(k)) assert.ok(z.x >= 0 && z.y >= 0 && z.w > 0 && z.h > 0 && z.x + z.w <= W + 0.5 && z.y + z.h <= H + 0.5, JSON.stringify([W, H, z]));
+    }
+  }
+});
+
+test('graf och siffror: byta vy, längd och välja en tid', () => {
+  const p = phone(), k = 'large:1';
+  assert.match(p.svg(k), /mm\/24 h/);
+  p.tap(k, ...mid(p.label(k, '3 d')));
+  assert.match(p.svg(k), /mm\/3 d/);
+  p.tap(k, ...mid(p.label(k, 'Siffror')));
+  assert.match(p.svg(k), />°C</);
+  assert.equal(p.input.states[k].range, 72);
+  // Vald tid syns med gul ram, ett nytt tryck tar bort den, och den släpper av sig själv
+  p.tap(k, 200, 150);
+  assert.ok(p.input.states[k].sel > NOW);
+  assert.match(p.svg(k), /stroke="#ffd24a"/);
+  p.tap(k, 200, 150);
+  assert.equal(p.input.states[k].sel, undefined);
+  p.tap(k, 200, 150);
+  p.input.nowMs += 11 * 60e3;
+  p.draw();
+  assert.doesNotMatch(p.svg(k), /stroke="#ffd24a"/);
+  assert.match(p.svg(k), />°C</);   // men vyn ligger kvar
+});
+
+test('dagar: välja dag och byta mellan hela dagen och dygnets delar', () => {
+  const p = phone(), k = 'days:2';
+  assert.match(p.svg(k), />Idag · mån 21 dec</);
+  p.tap(k, 300, 199 - 20);
+  assert.match(p.svg(k), />Söndag 27 dec</);
+  p.tap(k, ...mid(p.label(k, 'Dygnets delar')));
+  for (const l of ['morgon', 'dag', 'kväll', 'natt']) assert.match(p.svg(k), new RegExp(`>${l}<`));
+  assert.match(p.svg(k), />Söndag 27 dec</);
+});
+
+test('platsen går runt bland favoriterna, även när prognosen inte är hämtad än', () => {
+  const gbg = { name: 'Göteborg', lat: 57.7089, lon: 11.9746 }, k = 'large:1';
+  const p = phone({ places: [LOC, gbg] });   // appens plats är också favorit: visas bara en gång
+  p.tap(k, 40, 15);
+  assert.match(p.svg(k), /Göteborg/);
+  assert.match(p.svg(k), /Hämtar prognos/);
+  p.input.others = { [p.input.states[k].place.key]: { raw: base.raw, fetchedAtMs: NOW } };
+  p.draw();
+  assert.match(p.svg(k), /Göteborg/);
+  assert.match(p.svg(k), /24 h/);
+  assert.match(p.svg('days:2'), /Skråmträsk/);   // den andra widgeten påverkas inte
+  p.tap(k, 40, 15);
+  assert.match(p.svg(k), /Skråmträsk/);
+  assert.equal(p.input.states[k].place, undefined);
+  // Favoriten togs bort medan den var vald: appens plats
+  p.tap(k, 40, 15); p.input.places = []; p.draw();
+  assert.match(p.svg(k), /Skråmträsk/);
+});
+
+test('osäkerheten visas åt varje håll för sig', () => {
+  const c = vm.createContext({});
+  vm.runInContext('var window = globalThis;\n' + FILES.map(read).join('\n;\n'), c);
+  const f = (...a) => vm.runInContext(`WX.tempSides(${a.map(v => JSON.stringify(v ?? null)).join()})`, c);
+  assert.equal(f(-7, -10, -6), '+1/−3');
+  assert.equal(f(-7, -9, -5), '±2');
+  assert.equal(f(-6.9, -11.4, -2.9), '±4');   // avrundat är den jämn
+  assert.equal(f(-9.7, -10.6, -9.8), '0/−1');
+  assert.equal(f(3, 2.8, 3.2), '');
+  assert.equal(f(3, 3, 3), '');
+  assert.equal(f(3, null, null), '');
 });

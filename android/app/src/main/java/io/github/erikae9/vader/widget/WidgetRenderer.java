@@ -12,8 +12,6 @@ import android.util.Log;
 import android.view.View;
 import android.widget.RemoteViews;
 
-import androidx.javascriptengine.IsolateStartupParameters;
-import androidx.javascriptengine.JavaScriptIsolate;
 import androidx.javascriptengine.JavaScriptSandbox;
 
 import com.caverock.androidsvg.RenderOptions;
@@ -26,12 +24,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Ritar alla widgetar på hemskärmen och tar fram notisernas texter: kör
@@ -41,10 +37,6 @@ import java.util.concurrent.TimeUnit;
  */
 final class WidgetRenderer {
     private static final String TAG = "VaderWidget";
-    private static final String[] SCRIPTS = {
-        "public/forecast-sources.js", "public/js/core.js", "public/js/warnings.js",
-        "public/js/meteogram.js", "public/js/native-widgets.js", "public/js/native-notices.js",
-    };
 
     private WidgetRenderer() {}
 
@@ -69,34 +61,55 @@ final class WidgetRenderer {
      */
     static void refresh(Context c, boolean morning) {
         Map<String, int[]> placed = placed(c);
-        AppWidgetManager m = AppWidgetManager.getInstance(c);
-        float density = c.getResources().getDisplayMetrics().density;
         try {
-            JSONObject sizes = new JSONObject();
-            Map<String, int[]> dims = new HashMap<>();   // nyckel → [id, bredd px, höjd px]
-            for (Map.Entry<String, int[]> e : placed.entrySet()) {
-                for (int id : e.getValue()) {
-                    int[] dp = sizeDp(m, id, e.getKey());
-                    String key = e.getKey() + ":" + id;
-                    sizes.put(key, new JSONArray().put(dp[0]).put(dp[1]));
-                    dims.put(key, new int[]{id, Math.round(dp[0] * density), Math.round(dp[1] * density)});
-                }
-            }
-            JSONObject result = runJs(c, sizes);
-            JSONObject widgets = result.optJSONObject("widgets");
-            for (Map.Entry<String, int[]> e : dims.entrySet()) {
-                int[] d = e.getValue();
-                String svg = widgets != null ? widgets.optString(e.getKey(), null) : null;
-                m.updateAppWidget(d[0], views(c, svg, d[1], d[2], null));
-            }
-            JSONObject notices = result.optJSONObject("notices");
+            JSONObject notices = draw(c, placed, true).optJSONObject("notices");
             if (notices != null) Notifier.handle(c, notices, morning);
         } catch (Throwable t) {
             Log.w(TAG, "Kunde inte rita widgetarna", t);
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
             String msg = JavaScriptSandbox.isSupported() ? "Widgeten kunde inte ritas just nu"
                 : "Widgeten behöver en nyare Android System WebView (uppdatera den i Play Butik)";
-            for (int[] ids : placed.values()) for (int id : ids) m.updateAppWidget(id, views(c, null, 0, 0, msg));
+            for (Map.Entry<String, int[]> e : placed.entrySet())
+                for (int id : e.getValue()) m.updateAppWidget(id, views(c, e.getKey(), id, null, 0, 0, msg, null, 0));
         }
+    }
+
+    /** Ritar om en enda widget efter ett tryck i den. Falskt om det inte gick (den gamla bilden ligger kvar). */
+    static boolean refreshOne(Context c, String kind, int id) {
+        try {
+            draw(c, Collections.singletonMap(kind, new int[]{id}), false);
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "Kunde inte rita om efter tryck", t);
+            busy(c, id, false);
+            return false;
+        }
+    }
+
+    /** Visar direkt att trycket har gått fram, medan den nya bilden ritas. */
+    static void busy(Context c, int id, boolean on) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_image);
+        v.setViewVisibility(R.id.widget_busy, on ? View.VISIBLE : View.GONE);
+        AppWidgetManager.getInstance(c).partiallyUpdateAppWidget(id, v);
+    }
+
+    // Synkroniserad: annars kan bakgrundsjobbet skriva över ett nyare tryck med en äldre bild
+    private static synchronized JSONObject draw(Context c, Map<String, int[]> which, boolean notices) throws Exception {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        float density = c.getResources().getDisplayMetrics().density;
+        JSONObject sizes = new JSONObject();
+        for (Map.Entry<String, int[]> e : which.entrySet()) for (int id : e.getValue()) {
+            int[] dp = sizeDp(m, id, e.getKey());
+            sizes.put(e.getKey() + ":" + id, new JSONArray().put(dp[0]).put(dp[1]));
+        }
+        JSONObject result = runJs(c, sizes, notices), widgets = result.getJSONObject("widgets"), zones = result.getJSONObject("zones");
+        for (Map.Entry<String, int[]> e : which.entrySet()) for (int id : e.getValue()) {
+            String key = e.getKey() + ":" + id;
+            JSONArray dp = sizes.getJSONArray(key);
+            m.updateAppWidget(id, views(c, e.getKey(), id, widgets.optString(key, null),
+                Math.round(dp.getInt(0) * density), Math.round(dp.getInt(1) * density), null, zones.optJSONArray(key), density));
+        }
+        return result;
     }
 
     /** Widgetens storlek i dp, i stående läge: minsta bredd och största höjd. */
@@ -106,7 +119,7 @@ final class WidgetRenderer {
         int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
         if (w <= 0 || h <= 0) {   // innan hemskärmen har berättat: rimliga förval
             switch (kind) {
-                case "large": w = 350; h = 180; break;
+                case "large": case "days": w = 350; h = 180; break;
                 case "hours": w = 350; h = 80; break;
                 default: w = 170; h = 170;
             }
@@ -114,53 +127,32 @@ final class WidgetRenderer {
         return new int[]{w, h};
     }
 
-    private static JSONObject runJs(Context c, JSONObject sizes) throws Exception {
-        JSONObject raw = new JSONObject();
-        String met = WidgetData.cached(c, "met"), smhi = WidgetData.cached(c, "smhi"), warn = WidgetData.cached(c, "warnings");
-        raw.put("met", met != null ? new JSONObject(met) : JSONObject.NULL);
-        raw.put("smhi", smhi != null ? new JSONObject(smhi) : JSONObject.NULL);
+    /** Ger {widgets: {nyckel: svg}, zones: {nyckel: tryckytor}, notices}. */
+    private static JSONObject runJs(Context c, JSONObject sizes, boolean notices) throws Exception {
+        JSONObject states = new JSONObject();
+        for (Iterator<String> it = sizes.keys(); it.hasNext(); ) {
+            String key = it.next();
+            states.put(key, WidgetData.state(c, key));
+        }
+        String warn = WidgetData.cached(c, "warnings");
         JSONObject input = new JSONObject()
-            .put("raw", raw)
+            .put("raw", WidgetData.raw(c, ""))
             // SMHI:s varningar är en lista, inte ett objekt
             .put("warnings", warn != null ? new JSONTokener(warn).nextValue() : JSONObject.NULL)
             .put("loc", new JSONObject().put("name", WidgetData.name(c)).put("lat", WidgetData.lat(c)).put("lon", WidgetData.lon(c)))
             .put("mode", WidgetData.mode(c))
             .put("themes", WidgetData.themes(c))
             .put("places", WidgetData.places(c))
+            .put("others", WidgetData.others(c, states))
+            .put("states", states)
             .put("nowMs", System.currentTimeMillis())
             .put("fetchedAtMs", WidgetData.fetchedAt(c) > 0 ? WidgetData.fetchedAt(c) : JSONObject.NULL)
             .put("sizes", sizes);
-
-        StringBuilder code = new StringBuilder("var window = globalThis;\n");
-        for (String s : SCRIPTS) code.append(asset(c, s)).append("\n;\n");
-        code.append("(function(input){\n")
-            .append("  return JSON.stringify({ widgets: WX.renderNativeWidgets(input), notices: WX.nativeNotices(input) });\n")
-            .append("})(").append(input.toString()).append(");");
-
-        JavaScriptSandbox sandbox = JavaScriptSandbox.createConnectedInstanceAsync(c.getApplicationContext()).get(30, TimeUnit.SECONDS);
-        try {
-            IsolateStartupParameters params = new IsolateStartupParameters();
-            if (sandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_ISOLATE_MAX_HEAP_SIZE)) params.setMaxHeapSizeBytes(64L << 20);
-            try (JavaScriptIsolate isolate = sandbox.createIsolate(params)) {
-                String out = isolate.evaluateJavaScriptAsync(code.toString()).get(30, TimeUnit.SECONDS);
-                return new JSONObject(out);
-            }
-        } finally {
-            sandbox.close();
-        }
+        return new JSONObject(JsEngine.eval(c, "(function(input){ var zones = {}, widgets = WX.renderNativeWidgets(input, zones);"
+            + " return JSON.stringify({ widgets: widgets, zones: zones" + (notices ? ", notices: WX.nativeNotices(input)" : "") + " }); })(" + input + ");"));
     }
 
-    private static String asset(Context c, String path) throws Exception {
-        try (InputStream in = c.getAssets().open(path)) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            return out.toString(StandardCharsets.UTF_8.name());
-        }
-    }
-
-    private static RemoteViews views(Context c, String svg, int wPx, int hPx, String message) {
+    static RemoteViews views(Context c, String kind, int id, String svg, int wPx, int hPx, String message, JSONArray zones, float density) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_image);
         Bitmap bmp = null;
         if (svg != null && wPx > 0 && hPx > 0) {
@@ -182,6 +174,25 @@ final class WidgetRenderer {
         Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         v.setOnClickPendingIntent(R.id.widget_root,
             PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        v.removeAllViews(R.id.widget_zones);
+        if (bmp != null && zones != null) for (int i = 0; i < zones.length(); i++) {
+            JSONObject z = zones.optJSONObject(i);
+            if (z != null) v.addView(R.id.widget_zones, zone(c, kind, id, i, z, wPx, hPx, density));
+        }
+        v.setViewVisibility(R.id.widget_busy, View.GONE);
+        return v;
+    }
+
+    /** En osynlig tryckyta ovanpå bilden. Läget sätts med marginaler (padding), som fungerar i alla Androidversioner. */
+    private static RemoteViews zone(Context c, String kind, int id, int index, JSONObject z, int wPx, int hPx, float density) {
+        int l = Math.round((float) z.optDouble("x") * density), t = Math.round((float) z.optDouble("y") * density);
+        int r = wPx - Math.round((float) (z.optDouble("x") + z.optDouble("w")) * density);
+        int b = hPx - Math.round((float) (z.optDouble("y") + z.optDouble("h")) * density);
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_zone);
+        v.setViewPadding(R.id.zone_root, Math.max(0, l), Math.max(0, t), Math.max(0, r), Math.max(0, b));
+        v.setContentDescription(R.id.zone_tap, z.optString("label"));
+        v.setOnClickPendingIntent(R.id.zone_tap, PendingIntent.getBroadcast(c, 0,
+            WeatherWidget.tapIntent(c, kind, id, index, z.optJSONObject("set")), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return v;
     }
 

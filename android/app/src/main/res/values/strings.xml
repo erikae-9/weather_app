@@ -6,11 +6,13 @@
     <string name="custom_url_scheme">io.github.erikae9.vader</string>
     <string name="widget_loading">Hämtar prognos …</string>
     <string name="widget_content_description">Väderprognos</string>
-    <string name="widget_large_description">Väder nu och kommande dygnet</string>
+    <string name="widget_large_description">Graf eller siffror för 24 timmar, 3 dygn eller 10 dygn</string>
+    <string name="widget_days_description">Veckan, och en vald dag hel eller delad i morgon, dag, kväll och natt</string>
     <string name="widget_precip_description">När regn eller snö börjar och slutar</string>
     <string name="widget_tomorrow_description">Vädret imorgon</string>
     <string name="widget_hours_description">Kommande timmar</string>
     <string name="widget_large_label">Väder</string>
+    <string name="widget_days_label">Dagar</string>
     <string name="widget_precip_label">Nederbörd</string>
     <string name="widget_tomorrow_label">Imorgon</string>
     <string name="widget_hours_label">Timmar</string>
