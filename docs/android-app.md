@@ -17,7 +17,7 @@ Uppdateringar installeras ovanpå den gamla versionen, med inställningar och fa
 
 ## Widgetar
 
-Håll fingret på hemskärmen → *Widgetar* → *Eriks Väder*. Fyra storlekar:
+Håll fingret på hemskärmen → *Widgetar* → *Eriks Väder*. Fem widgetar:
 
 | Widget | Storlek | Visar |
 |---|---|---|
