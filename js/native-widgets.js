@@ -279,7 +279,9 @@ function hours(ctx, W, H) {
 
 const KINDS = { large, precip, tomorrow, hours };
 // js/native-widgets-large.js lägger till graf-/sifferwidgeten och dagwidgeten
-WX.widgetKit = { KINDS, text, icon, fit, textW, n1, hhmm, topWarning, typeName, compact: large };
+// SOFT: widgetar som får en mjuk skugga i WidgetRenderer.java i stället för den här filens
+const SOFT = new Set();
+WX.widgetKit = { KINDS, SOFT, text, icon, fit, textW, n1, hhmm, topWarning, typeName, compact: large };
 
 // input: { raw: {met, smhi}, warnings: SMHI:s varnings-JSON eller null,
 //   loc: {name, lat, lon}, mode, theme: {color, transparency}, nowMs, fetchedAtMs,
@@ -309,6 +311,10 @@ WX.renderNativeWidgets = (input, zones = {}) => {
     const kind = key.split(':')[0];
     if (!KINDS[kind] || !(W > 0 && H > 0)) continue;
     const c = resolveTheme(input.themes?.[kind] ?? input.theme);
+    if (SOFT.has(kind)) {
+      if (c.halo && c.color !== 'light') c.precip = '#8fdcff';   // ljusare blå syns bättre utan bakgrund
+      c.halo = null;
+    }
     const state = input.states?.[key] || {}, list = zones[key] = [];
     // Vald plats: 0 är appens plats. En borttagen favorit ger appens plats.
     const pk = state.place?.key, pi = pk ? Math.max(0, places.findIndex((p, k) => k && WX.placeKey(p) === pk)) : 0;

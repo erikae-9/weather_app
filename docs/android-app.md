@@ -17,7 +17,7 @@ Uppdateringar installeras ovanpå den gamla versionen, med inställningar och fa
 
 ## Widgetar
 
-Håll fingret på hemskärmen → *Widgetar* → *Eriks Väder*. Fem widgetar:
+Håll fingret på hemskärmen → *Widgetar* → *Eriks Väder*. Sju widgetar:
 
 | Widget | Storlek | Visar |
 |---|---|---|
@@ -26,6 +26,13 @@ Håll fingret på hemskärmen → *Widgetar* → *Eriks Väder*. Fem widgetar:
 | Nederbörd | 2×2 | när regn eller snö börjar eller slutar, och hur mycket |
 | Imorgon | 2×2 | morgondagens väder, högsta/lägsta, nederbörd, byar, sol |
 | Timmar | 4×1 | kommande timmar |
+| Kort sagt | 4×1 | genomskinlig: temperaturen nu och resten i ord |
+| Härnäst | 4×1 | genomskinlig: nu och de kommande delarna av dygnet |
+
+*Kort sagt* och *Härnäst* (`js/native-widgets-row.js`) följer dygnet: 05–17 visar de bara idag,
+från 17 kvällen och imorgon, efter midnatt natten och dagen som kommer. Bytet syns vid nästa
+uppdatering. De är helt genomskinliga från början, med en mjuk skugga bakom texten; välj *Ljus*
+för mörk text på ljusa bakgrundsbilder.
 
 Widgetarna visar platsen och källan som senast var vald i appen (eller din position, se
 nedan). De uppdateras med valt intervall (Android kan skjuta på det när telefonen vilar)

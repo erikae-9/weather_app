@@ -23,7 +23,8 @@ import java.util.concurrent.TimeUnit;
 final class JsEngine {
     private static final String[] SCRIPTS = {
         "public/forecast-sources.js", "public/js/core.js", "public/js/warnings.js", "public/js/meteogram.js",
-        "public/js/native-widgets.js", "public/js/native-widgets-large.js", "public/js/native-notices.js",
+        "public/js/native-widgets.js", "public/js/native-widgets-large.js", "public/js/native-widgets-row.js",
+        "public/js/native-notices.js",
     };
     private static final long KEEP_MS = 45_000;
 
