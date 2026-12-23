@@ -212,3 +212,16 @@ test('osäkerheten visas åt varje håll för sig', () => {
   assert.equal(f(3, 3, 3), '');
   assert.equal(f(3, null, null), '');
 });
+
+test('regn skrivs aldrig i centimeter, även om en liten del faller som snö', () => {
+  const c = vm.createContext({});
+  vm.runInContext('var window = globalThis;\n' + FILES.map(read).join('\n;\n'), c);
+  const line = frozen => vm.runInContext(`(() => {
+    const ms = Array.from({ length: 24 }, (_, i) => new Date(2026, 11, 25, i).getTime()), all = v => ms.map(() => v);
+    const wd = { n: 24, ms, times: ms.map(t => new Date(t)), end: i => ms[i] + 36e5, step: () => 1,
+      data: { precip: all(2), precip_step: all(2), precip_prob: all(90), temp: all(1), frozen: all(${frozen}), symbols: all('rain') } };
+    return WX.daySummary(wd, { idx: ms.map((_, i) => i), risk: 90, symbol: 'rain' }, null)[0];
+  })()`, c);
+  assert.equal(line(10), 'Regn hela dagen');
+  assert.match(line(100), /^Snö hela dagen, ≈ \d+ cm$/);
+});
