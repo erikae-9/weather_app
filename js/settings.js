@@ -23,9 +23,9 @@ WX.settingsView = (app, { onFollow } = {}) => {
   const S = app.S;
   let st = null;   // från WidgetBridge.getSettings
   // Färg och genomskinlighet per widget; kind är den som ändras ("all" = alla)
-  const KINDS = { large: 'Stor', days: 'Dagar', precip: 'Nederbörd', tomorrow: 'Imorgon', hours: 'Timmar' };
+  const KINDS = { large: 'Stor', days: 'Dagar', precip: 'Nederbörd', tomorrow: 'Imorgon', hours: 'Timmar', sentence: 'Kort sagt', next: 'Härnäst' };
   let kind = 'all';
-  let themes = Object.fromEntries(Object.keys(KINDS).map(k => [k, { color: 'dark', transparency: 50 }]));
+  let themes = Object.fromEntries(Object.keys(KINDS).map(k => [k, { color: 'dark', transparency: k === 'sentence' || k === 'next' ? 100 : 50 }]));
   const chosen = () => kind === 'all' ? Object.keys(KINDS) : [kind];
   const same = key => new Set(chosen().map(k => themes[k][key])).size === 1;
   const setTheme = part => chosen().forEach(k => { themes[k] = { ...themes[k], ...part }; });
@@ -59,14 +59,19 @@ WX.settingsView = (app, { onFollow } = {}) => {
     const box = $('wprev');
     box.style.background = (PREVIEW_BG.find(b => b[0] === bg) || PREVIEW_BG[0])[1];
     if (!S.raw) { box.innerHTML = '<p class="set-note wl" style="color:#fff">Förhandsvisningen syns när prognosen har hämtats.</p>'; return; }
-    const sizes = { large: [372, 199], days: [372, 199], precip: [172, 172], tomorrow: [172, 172], hours: [360, 80] };
+    const sizes = { large: [372, 199], days: [372, 199], precip: [172, 172], tomorrow: [172, 172], hours: [360, 80], sentence: [372, 92], next: [372, 92] };
     let r;
     try {
       r = WX.renderNativeWidgets({ raw: S.raw, warnings: null, loc: S.loc, mode: S.mode, themes,
         nowMs: Date.now(), fetchedAtMs: S.fetchedAt?.getTime() ?? Date.now(), sizes });
     } catch { box.innerHTML = ''; return; }
     const img = (k, cls = '') => `<button type="button" class="${cls}" data-kind="${k}" aria-pressed="${k === kind}" aria-label="Ändra widgeten ${KINDS[k]}"><img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(r[k])}"></button>`;
-    box.innerHTML = img('large', 'wl') + img('days', 'wl') + img('precip') + img('tomorrow') + img('hours', 'wl');
+    box.innerHTML = img('large', 'wl') + img('days', 'wl') + img('precip') + img('tomorrow') + img('hours', 'wl') + img('sentence', 'wl') + img('next', 'wl');
+    // Den mjuka skuggan ritas av Android; här med CSS
+    for (const k of ['sentence', 'next']) {
+      const t = themes[k], s = t.color === 'light' ? '255,255,255' : '0,0,0';
+      if (t.transparency >= 60) box.querySelector(`[data-kind=${k}] img`).style.filter = `drop-shadow(0 .6px 1px rgba(${s},.75)) drop-shadow(0 1px 5px rgba(${s},.55))`;
+    }
   }
 
   function paint() {

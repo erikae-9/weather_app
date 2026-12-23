@@ -464,7 +464,9 @@ footer a { color: var(--ink-2); }
 .wprev button { border: 0; background: none; padding: 0; border-radius: 20px; outline-offset: 3px; }
 .wprev button[aria-pressed="true"] { outline: 2.5px solid var(--accent); }
 .wkind { flex-wrap: wrap; }
-.wkind .seg { width: 100%; }
+.wkind .seg { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
+.wkind .seg button:nth-child(4n+1) { border-left: 0; }
+.wkind .seg button:nth-child(n+5) { border-top: 1px solid var(--line-strong); }
 .wkind .seg button { flex: 1 1 auto; padding: 7px 4px; }
 .wprev .wl { grid-column: 1 / -1; }
 .wprev-bg { display: flex; gap: 6px; justify-content: flex-end; padding-bottom: 6px; }
@@ -597,7 +599,7 @@ footer a { color: var(--ink-2); }
       <div class="wprev" id="wprev" aria-label="Förhandsvisning av widgetarna"></div>
       <div class="wprev-bg" role="group" aria-label="Bakgrund i förhandsvisningen" id="wprevBg"></div>
       <div class="set-row wkind"><div class="set-txt"><b>Ändra</b><span>Välj här eller tryck på en widget ovanför.</span></div>
-        <div class="seg" role="group" aria-label="Vilken widget som ändras" id="setKind"><button type="button" data-v="all">Alla</button><button type="button" data-v="large">Stor</button><button type="button" data-v="days">Dagar</button><button type="button" data-v="precip">Nederbörd</button><button type="button" data-v="tomorrow">Imorgon</button><button type="button" data-v="hours">Timmar</button></div></div>
+        <div class="seg" role="group" aria-label="Vilken widget som ändras" id="setKind"><button type="button" data-v="all">Alla</button><button type="button" data-v="large">Stor</button><button type="button" data-v="days">Dagar</button><button type="button" data-v="precip">Nederbörd</button><button type="button" data-v="tomorrow">Imorgon</button><button type="button" data-v="hours">Timmar</button><button type="button" data-v="sentence">Kort sagt</button><button type="button" data-v="next">Härnäst</button></div></div>
       <div class="set-row"><div class="set-txt"><b>Färg</b><span id="setMixed" hidden>Widgetarna har olika inställningar. Ett val här gäller alla.</span></div>
         <div class="seg" role="group" aria-label="Widgetarnas färg" id="setColor"><button type="button" data-v="dark">Mörk</button><button type="button" data-v="grey">Grå</button><button type="button" data-v="light">Ljus</button></div></div>
       <div class="set-row" style="padding-bottom:4px"><div class="set-txt"><b>Genomskinlighet</b><span>Bara bakgrunden; text och grafer syns alltid fullt ut.</span></div></div>
@@ -655,6 +657,7 @@ footer a { color: var(--ink-2); }
 <script src="js/meteogram.js"></script>
 <script src="js/native-widgets.js"></script>
 <script src="js/native-widgets-large.js"></script>
+<script src="js/native-widgets-row.js"></script>
 <script src="js/settings.js"></script>
 <script>
 (() => {

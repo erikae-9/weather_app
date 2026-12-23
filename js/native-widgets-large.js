@@ -284,7 +284,7 @@ WX.daySummary = (wd, d, prev, from = 0) => {
     const kind = share > 0.75 ? 'Snö' : share > 0.2 ? 'Regn och snö' : 'Regn';
     const end = new Date(wd.end(wet[wet.length - 1])), h1 = end.getHours() === 0 ? '24' : WX.hh(end);
     const hrs = wet.reduce((p, i) => p + wd.step(i), 0), span = q.reduce((p, i) => p + wd.step(i), 0);
-    out.push(`${kind} ${hrs >= 20 && hrs >= span * 0.85 ? 'hela dagen' : `kl ${WX.hh(wd.times[wet[0]])}–${h1}`}${snow.cm >= 1 ? `, ≈ ${Math.round(snow.cm)} cm` : ''}`);
+    out.push(`${kind} ${hrs >= 20 && hrs >= span * 0.85 ? 'hela dagen' : `kl ${WX.hh(wd.times[wet[0]])}–${h1}`}${share > 0.2 && snow.cm >= 1 ? `, ≈ ${Math.round(snow.cm)} cm` : ''}`);
   }
   if (prev && !prev.partial) {
     const df = Math.round((d.hi + d.lo) / 2 - (prev.hi + prev.lo) / 2);

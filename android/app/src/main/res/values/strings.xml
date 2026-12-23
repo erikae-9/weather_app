@@ -11,9 +11,13 @@
     <string name="widget_precip_description">När regn eller snö börjar och slutar</string>
     <string name="widget_tomorrow_description">Vädret imorgon</string>
     <string name="widget_hours_description">Kommande timmar</string>
+    <string name="widget_sentence_description">Genomskinlig: vädret nu och resten av dagen i ord, på kvällen även imorgon</string>
+    <string name="widget_next_description">Genomskinlig: nu och kommande delar av dagen, på kvällen även imorgon</string>
     <string name="widget_large_label">Väder</string>
     <string name="widget_days_label">Dagar</string>
     <string name="widget_precip_label">Nederbörd</string>
     <string name="widget_tomorrow_label">Imorgon</string>
     <string name="widget_hours_label">Timmar</string>
+    <string name="widget_sentence_label">Kort sagt</string>
+    <string name="widget_next_label">Härnäst</string>
 </resources>

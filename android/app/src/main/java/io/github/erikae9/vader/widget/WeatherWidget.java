@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * De fem widgetarna. Alla ritas av samma bakgrundsjobb; klasserna finns för
+ * Widgetarna. Alla ritas av samma bakgrundsjobb; klasserna finns för
  * att hemskärmen ska kunna erbjuda dem som separata widgetar.
  */
 public abstract class WeatherWidget extends AppWidgetProvider {
@@ -31,6 +31,8 @@ public abstract class WeatherWidget extends AppWidgetProvider {
         KINDS.put("precip", Precip.class);
         KINDS.put("tomorrow", Tomorrow.class);
         KINDS.put("hours", Hours.class);
+        KINDS.put("sentence", Sentence.class);
+        KINDS.put("next", Next.class);
     }
 
     private static final String TAP = "io.github.erikae9.vader.WIDGET_TAP";
@@ -117,4 +119,8 @@ public abstract class WeatherWidget extends AppWidgetProvider {
     public static class Tomorrow extends WeatherWidget {}
     /** 4x1: kommande timmar. */
     public static class Hours extends WeatherWidget {}
+    /** 4x1, genomskinlig: "Kort sagt", nuet och resten av dagen i ord. */
+    public static class Sentence extends WeatherWidget {}
+    /** 4x1, genomskinlig: "Härnäst", nu och de kommande delarna av dygnet. */
+    public static class Next extends WeatherWidget {}
 }

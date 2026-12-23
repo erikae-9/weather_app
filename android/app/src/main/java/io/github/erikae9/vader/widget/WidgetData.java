@@ -92,16 +92,26 @@ public final class WidgetData {
 
     /** Varje sorts widget med sin färg och genomskinlighet: {large: {color, transparency}, …} */
     static JSONObject themes(Context c) {
+        // Kort sagt och Härnäst är gjorda för att vara helt genomskinliga
         SharedPreferences p = prefs(c);
         JSONObject common = commonTheme(c), out = new JSONObject();
         try {
             for (String kind : WeatherWidget.KINDS.keySet()) {
                 out.put(kind, new JSONObject()
                     .put("color", p.getString("color." + kind, common.optString("color", "dark")))
-                    .put("transparency", p.getInt("transparency." + kind, common.optInt("transparency", 50))));
+                    .put("transparency", p.getInt("transparency." + kind, soft(kind) ? 100 : common.optInt("transparency", 50))));
             }
         } catch (Exception ignored) {}
         return out;
+    }
+
+    static boolean soft(String kind) { return kind.equals("sentence") || kind.equals("next"); }
+
+    /** Färgen på den mjuka skuggan bakom texten i en nästan genomskinlig widget, 0 = ingen skugga */
+    static int shadow(Context c, String kind) {
+        JSONObject t = soft(kind) ? themes(c).optJSONObject(kind) : null;
+        if (t == null || t.optInt("transparency") < 60) return 0;
+        return t.optString("color").equals("light") ? 0xFFFFFFFF : 0xFF000000;
     }
 
     /** Det gemensamma valet från före version 1.0.13; gäller tills widgeten får ett eget */

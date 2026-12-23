@@ -9,11 +9,11 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 // Samma filer och ordning som WidgetRenderer.java
-const FILES = ['forecast-sources.js', 'js/core.js', 'js/warnings.js', 'js/meteogram.js', 'js/native-widgets.js', 'js/native-widgets-large.js'];
+const FILES = ['forecast-sources.js', 'js/core.js', 'js/warnings.js', 'js/meteogram.js', 'js/native-widgets.js', 'js/native-widgets-large.js', 'js/native-widgets-row.js'];
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const LOC = { name: 'Skråmträsk', lat: 64.662, lon: 20.624 };
 const NOW = Date.parse('2026-12-21T08:00:00Z');
-const SIZES = { 'large:11': [350, 180], 'precip:12': [170, 170], 'tomorrow:13': [170, 170], 'hours:14': [350, 80], 'days:15': [372, 199] };
+const SIZES = { 'large:11': [350, 180], 'precip:12': [170, 170], 'tomorrow:13': [170, 170], 'hours:14': [350, 80], 'days:15': [372, 199], 'sentence:16': [372, 92], 'next:17': [372, 92] };
 
 function demo() {
   const c = vm.createContext({});
@@ -48,7 +48,7 @@ function assertSvg(s, [W, H]) {
   assert.doesNotMatch(s, /var\(|rgba\(|paint-order|filter=|NaN|undefined/);
 }
 
-test('alla fem widgetarna ritas i en tom JavaScript-motor', () => {
+test('alla widgetarna ritas i en tom JavaScript-motor', () => {
   const out = render(base);
   assert.deepEqual(Object.keys(out).sort(), Object.keys(SIZES).sort());
   for (const [k, s] of Object.entries(out)) assertSvg(s, SIZES[k]);
@@ -102,7 +102,7 @@ test('okänd widgettyp och orimliga storlekar hoppas över', () => {
 });
 
 test('små och stora storlekar ger giltig SVG', () => {
-  const sizes = { 'large:1': [180, 80], 'large:2': [600, 400], 'precip:3': [110, 80], 'tomorrow:4': [110, 80], 'hours:5': [180, 40], 'hours:6': [600, 120], 'days:7': [180, 110], 'days:8': [600, 400], 'large:9': [300, 260], 'days:10': [280, 150] };
+  const sizes = { 'large:1': [180, 80], 'large:2': [600, 400], 'precip:3': [110, 80], 'tomorrow:4': [110, 80], 'hours:5': [180, 40], 'hours:6': [600, 120], 'days:7': [180, 110], 'days:8': [600, 400], 'large:9': [300, 260], 'days:10': [280, 150], 'sentence:11': [180, 40], 'next:12': [180, 40], 'next:13': [600, 120] };
   const out = render({ ...base, sizes });
   for (const [k, s] of Object.entries(out)) assertSvg(s, sizes[k]);
 });
@@ -211,4 +211,59 @@ test('osäkerheten visas åt varje håll för sig', () => {
   assert.equal(f(3, 2.8, 3.2), '');
   assert.equal(f(3, 3, 3), '');
   assert.equal(f(3, null, null), '');
+});
+
+test('regn skrivs aldrig i centimeter, även om en liten del faller som snö', () => {
+  const c = vm.createContext({});
+  vm.runInContext('var window = globalThis;\n' + FILES.map(read).join('\n;\n'), c);
+  const line = frozen => vm.runInContext(`(() => {
+    const ms = Array.from({ length: 24 }, (_, i) => new Date(2026, 11, 25, i).getTime()), all = v => ms.map(() => v);
+    const wd = { n: 24, ms, times: ms.map(t => new Date(t)), end: i => ms[i] + 36e5, step: () => 1,
+      data: { precip: all(2), precip_step: all(2), precip_prob: all(90), temp: all(1), frozen: all(${frozen}), symbols: all('rain') } };
+    return WX.daySummary(wd, { idx: ms.map((_, i) => i), risk: 90, symbol: 'rain' }, null)[0];
+  })()`, c);
+  assert.equal(line(10), 'Regn hela dagen');
+  assert.match(line(100), /^Snö hela dagen, ≈ \d+ cm$/);
+});
+
+// ── Kort sagt och Härnäst: följer dygnet ─────────────────────────────────────
+const { raw: dayRaw } = (() => {   // samma prognos hela dygnet, från kl 05
+  const c = vm.createContext({}); c.window = c;
+  for (const f of ['forecast-sources.js', 'js/core.js', 'js/demo.js']) vm.runInContext(read(f), c);
+  return { raw: JSON.parse(vm.runInContext(`JSON.stringify(WXDemo.generate(${LOC.lat}, ${LOC.lon}, ${new Date(2026, 11, 21, 5).getTime()}))`, c)) };
+})();
+const dry = r => {
+  r = JSON.parse(JSON.stringify(r));
+  for (const t of r.met.properties.timeseries) for (const k of ['next_1_hours', 'next_6_hours', 'next_12_hours']) {
+    const n = t.data[k];
+    if (!n) continue;
+    if (n.summary) n.summary.symbol_code = 'cloudy';
+    for (const d in n.details || {}) if (/precipitation/.test(d)) n.details[d] = 0;
+  }
+  return r;
+};
+const texts = svg => [...svg.matchAll(/<text[^>]*>([^<]*)</g)].map(m => m[1]);
+const rows = (h, r) => {
+  const out = render({ ...base, raw: { met: r.met, smhi: null }, nowMs: new Date(2026, 11, 21, h).getTime(), sizes: { 'sentence:1': [372, 92], 'next:2': [372, 92] } });
+  for (const s of Object.values(out)) assertSvg(s, [372, 92]);
+  return { a: texts(out['sentence:1']), b: texts(out['next:2']) };
+};
+test('på dagen bara idag, på kvällen även imorgon, efter midnatt natten och idag', () => {
+  for (const r of [dayRaw, dry(dayRaw)]) for (let h = 5; h < 29; h++) {
+    const { a, b } = rows(h, r), all = [...a, ...b].join(' | '), hh = h % 24;
+    assert.equal(/Imorgon/.test(a.join()) && /Imorgon/.test(b.join()), hh >= 17, `${hh}: ${all}`);
+    if (hh < 17) assert.doesNotMatch(all, /Imorgon/);
+    if (hh < 5) assert.match(all, /Inatt.*Idag/);
+    assert.equal(a.length, 3, `${hh}: ${all}`);
+  }
+  assert.ok(['Nu', 'Förmiddag', 'Eftermiddag', 'Ikväll'].every(l => rows(7, dayRaw).b.includes(l)));
+  assert.ok(!rows(11, dayRaw).b.includes('Förmiddag'));
+});
+test('utan nederbörd: himlen i ord och vinden i fälten', () => {
+  const r = dry(dayRaw);
+  assert.equal(rows(7, r).a[1], 'Mulet hela dagen');
+  assert.equal(rows(12, r).a[1], 'Mulet resten av dagen');
+  assert.match(rows(19, r).a[2], /^Imorgon .*, mulet$/);
+  assert.equal(rows(7, r).b.filter(t => /^(vind|byar) \d+ m\/s$/.test(t)).length, 3);
+  assert.doesNotMatch([...rows(7, r).a, ...rows(7, r).b].join(), /mm|cm/);
 });

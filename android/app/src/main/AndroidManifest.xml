@@ -85,6 +85,30 @@
                 android:resource="@xml/widget_hours" />
         </receiver>
 
+        <receiver
+            android:name=".widget.WeatherWidget$Sentence"
+            android:label="@string/widget_sentence_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_sentence" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WeatherWidget$Next"
+            android:label="@string/widget_next_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_next" />
+        </receiver>
+
         <!-- Morgonprognosens larm; startar om larm och jobb efter omstart och uppdatering -->
         <receiver
             android:name=".widget.Morning"

@@ -40,4 +40,15 @@ public class WidgetSettingsTest {
         assertEquals("dark 100", look("large"));
         assertEquals("dark 50", look("precip"));
     }
+
+    @Test
+    public void theRowWidgetsStartTransparentWithAShadow() throws Exception {
+        assertEquals("dark 100", look("sentence"));
+        assertEquals("dark 100", look("next"));
+        assertEquals(0xFF000000, WidgetData.shadow(c, "next"));
+        assertEquals(0, WidgetData.shadow(c, "hours"));
+        WidgetData.applySettings(c, new JSONObject("{\"widgetThemes\":{\"next\":{\"color\":\"light\",\"transparency\":80},\"sentence\":{\"color\":\"dark\",\"transparency\":20}}}"));
+        assertEquals(0xFFFFFFFF, WidgetData.shadow(c, "next"));
+        assertEquals(0, WidgetData.shadow(c, "sentence"));
+    }
 }

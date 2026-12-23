@@ -44,6 +44,23 @@ public class WidgetBitmapTest {
         }
     }
 
+    @Test
+    public void shadowSurroundsTheTextButLeavesItOnTop() {
+        Bitmap b = Bitmap.createBitmap(60, 60, Bitmap.Config.ARGB_8888);
+        new android.graphics.Canvas(b).drawRect(20, 20, 40, 40, paint(Color.WHITE));
+        Bitmap s = WidgetRenderer.withShadow(b, Color.BLACK, 1f);
+        assertEquals(Color.WHITE, s.getPixel(30, 30));
+        assertEquals("svart runt om", 0, Color.red(s.getPixel(30, 43)));
+        org.junit.Assert.assertTrue(Color.alpha(s.getPixel(30, 43)) > 30);
+        assertEquals("genomskinligt längre bort", 0, Color.alpha(s.getPixel(2, 2)));
+    }
+
+    private static android.graphics.Paint paint(int color) {
+        android.graphics.Paint p = new android.graphics.Paint();
+        p.setColor(color);
+        return p;
+    }
+
     /** För att titta: SVG_IN=mapp SVG_OUT=mapp ritar alla .svg i mappen som på en telefon (täthet 2,625), och ikonerna. */
     @Test
     public void dump() throws Exception {
@@ -63,6 +80,7 @@ public class WidgetBitmapTest {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("width=\"([\\d.]+)\" height=\"([\\d.]+)\"").matcher(svg);
             m.find();
             Bitmap b = WidgetRenderer.toBitmap(svg, Math.round(Float.parseFloat(m.group(1)) * 2.625f), Math.round(Float.parseFloat(m.group(2)) * 2.625f));
+            if (f.getName().contains("shadow")) b = WidgetRenderer.withShadow(b, f.getName().contains("light") ? Color.WHITE : Color.BLACK, 2.625f);
             save(b, new File(out, f.getName().replace(".svg", ".png")));
         }
     }

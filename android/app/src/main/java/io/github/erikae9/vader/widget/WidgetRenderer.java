@@ -6,7 +6,9 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -120,7 +122,7 @@ final class WidgetRenderer {
         if (w <= 0 || h <= 0) {   // innan hemskärmen har berättat: rimliga förval
             switch (kind) {
                 case "large": case "days": w = 350; h = 180; break;
-                case "hours": w = 350; h = 80; break;
+                case "hours": case "sentence": case "next": w = 350; h = 80; break;
                 default: w = 170; h = 170;
             }
         }
@@ -158,6 +160,8 @@ final class WidgetRenderer {
         if (svg != null && wPx > 0 && hPx > 0) {
             try {
                 bmp = toBitmap(svg, wPx, hPx);
+                int shadow = WidgetData.shadow(c, kind);
+                if (shadow != 0) bmp = withShadow(bmp, shadow, density);
             } catch (Throwable t) {
                 Log.w(TAG, "SVG kunde inte ritas", t);
             }
@@ -194,6 +198,26 @@ final class WidgetRenderer {
         v.setOnClickPendingIntent(R.id.zone_tap, PendingIntent.getBroadcast(c, 0,
             WeatherWidget.tapIntent(c, kind, id, index, z.optJSONObject("set")), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return v;
+    }
+
+    /** Bilden med en smal och en bred suddig skugga under, så att texten syns mot alla bakgrundsbilder. */
+    static Bitmap withShadow(Bitmap src, int color, float density) {
+        Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        float[][] layers = {{5f, 1f, 0.6f}, {1.2f, 0.6f, 0.75f}};   // suddighet dp, förskjutning dp, styrka
+        for (float[] l : layers) {
+            Paint blur = new Paint();
+            blur.setMaskFilter(new BlurMaskFilter(l[0] * density, BlurMaskFilter.Blur.NORMAL));
+            int[] offset = new int[2];
+            Bitmap alpha = src.extractAlpha(blur, offset);
+            Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+            p.setColor(color);
+            p.setAlpha(Math.round(255 * l[2]));
+            canvas.drawBitmap(alpha, offset[0], offset[1] + l[1] * density, p);
+            alpha.recycle();
+        }
+        canvas.drawBitmap(src, 0, 0, null);
+        return out;
     }
 
     static Bitmap toBitmap(String svgText, int wPx, int hPx) throws Exception {
