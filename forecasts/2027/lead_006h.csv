@@ -1,0 +1,4 @@
+valid_time,source,interpolated,fetched_at,issued_at,temp,temp_p10,temp_p90,wind,wind_p10,wind_p90,gust,wind_dir,humidity,pressure,cloud,precip,precip_p10,precip_p90,precip_prob,thunder,symbol
+2027-01-01T00:00:00Z,met,0,2026-12-31T18:07:25Z,2026-12-31T17:28:45Z,-7.3,-11.1,-4.2,1.6,1.1,1.7,3.5,351,92,996.8,100,0,0,0.3,28,,cloudy
+2027-01-01T00:00:00Z,smhi,0,2026-12-31T18:07:25Z,2026-12-31T17:45:00Z,-5.2,,,1.8,,,3.6,0,89,996.5,100,0.1,0,0.3,27,4,cloudy
+2027-01-01T00:00:00Z,blend,0,2026-12-31T18:07:25Z,2026-12-31T17:45:00Z,-6.3,-8.6,-4.2,1.7,1.4,1.8,3.5,356,90,996.6,100,0.05,0,0.31,27,4,cloudy
